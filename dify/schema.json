@@ -1,0 +1,48 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "category",
+    "purpose",
+    "brand",
+    "claims",
+    "risk_keywords",
+    "risk_categories",
+    "search_query"
+  ],
+  "properties": {
+    "category": {
+      "type": "string"
+    },
+    "purpose": {
+      "type": "string"
+    },
+    "brand": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "claims": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "risk_keywords": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "risk_categories": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "search_query": {
+      "type": "string"
+    }
+  }
+}

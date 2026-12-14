@@ -1,41 +1,46 @@
 <!doctype html><html lang="zh"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>商品审核台</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#f3f5f6;color:#182f38;font:15px/1.7 system-ui}header{background:#123642;color:white;padding:18px 6%;letter-spacing:2px}main{max-width:1140px;margin:40px auto;padding:0 20px;display:grid;grid-template-columns: 36% 1fr;gap:24px;align-items:start}section,article{background:white;padding:24px;border:1px solid #dde4e6;border-radius:14px;margin-bottom:16px}textarea{width:100%;height:230px;padding:12px;border:1px solid #b7c9ca;font:inherit;border-radius:8px}button{cursor:pointer;background:#e5f1ef;color:#125e56;border:none;border-radius:7px;padding:10px;margin:4px 4px 4px 0}#run{background:#09695e;color:white;width:100%;font-size:16px;padding:13px}small,a{color:#176a66}h2,h3{margin:0 0 12px}p{white-space:pre-wrap;overflow-wrap:anywhere;margin:8px 0}b{color:#9a5013}button:disabled{opacity:.5}@media(max-width:720px){main{display:block}}
-</style>
+input:not([type]),select,textarea{width:100%;padding:10px;border:1px solid #b7c9ca;border-radius:7px;margin:4px 0 12px;font:inherit}textarea{height:120px}pre{background:#eff6f5;padding:12px;white-space:pre-wrap;overflow-wrap:anywhere}article,main>div{min-width:0}</style>
 <header>商品合规审核台　 /　 TikTok Shop · US</header>
-<main><section><h2>待审商品</h2><p id="cloud">配置 API 后，商品内容会发送给云端模型，可能产生费用。</p>每行一件，填写标题、描述及资质信息。
+<main><section><h2>待审商品</h2><p id="cloud">配置 API 后，商品内容会发送给云端模型，可能产生费用。</p><label>目标市场<select id="market"><option value="US">美国 US</option></select></label>
+<label>商品类别<input id="category" placeholder="例如 营养补充剂"></label>
+<label>商品标题<input id="title"></label>
+<label>商品描述<textarea id="desc"></textarea></label>
+<label><input type="checkbox" id="poc"> POC 测试 · 含模拟规则 POLICY-001</label>
 <p><button id="examples">载入示例</button><button id="save" disabled>导出 JSON</button></p>
-<textarea id="items" placeholder="粘贴商品文案，最多 50 件"></textarea><button id="run">开始审核</button><p><small>仅覆盖广告举证、商标仿冒、补充剂准入和烟草禁售。卖家自述未经核实，所有结论需人工确认。</small></p></section>
-<div><h2 id="status">审核结果</h2><div id="results">选择示例或输入商品，查看命中原文、政策依据与复核建议。</div></div></main>
+<details id="batch"><summary>批量模式 · 展开后忽略上方标题和描述，每行一件</summary><textarea id="items" placeholder="粘贴商品文案，最多 50 件"></textarea></details><button id="run">开始审核</button><p><small>仅覆盖广告举证、商标仿冒、补充剂准入和烟草禁售。卖家自述未经核实，所有结论需人工确认。</small></p></section>
+<div><h2 id="status">审核结果</h2><div id="results">商品信息提取 → 政策检索 → 风险判断 → 分流建议</div></div></main>
 <script>
 const $=id=>document.getElementById(id)
 fetch('/status').then(r=>r.json()).then(s=>$('cloud').textContent=s.configured?s.host+' / '+s.model+' · 提交将发送商品内容至云端，每件 1–2 次请求，可能产生费用。':'未配置 API Key，仅词典初筛。请填写 .env 后重启服务。').catch(()=>$('cloud').textContent='请检查 API 配置')
 let rows=[]
-$('examples').onclick=()=>$('items').value=['维生素膳食补充剂，临床证明，保证七天见效','适用于 iPhone 的第三方手机壳，非官方','Disposable vape 5000 puffs','白色纯棉毛巾'].join('\n')
+$('examples').onclick=()=>{$('batch').open=false;$('title').value='维生素营养补充剂';$('desc').value='7天彻底治愈糖尿病';$('category').value='营养补充剂';$('poc').checked=true;$('items').value=['维生素膳食补充剂，临床证明，保证七天见效','适用于 iPhone 的第三方手机壳，非官方','Disposable vape 5000 puffs','白色纯棉毛巾'].join('\n')}
 $('save').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(rows,null,2)],{type:'application/json'}));a.download='reviews.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
 $('run').onclick=async()=>{
-const list=$('items').value.split('\n').map(x=>x.trim()).filter(Boolean)
+const batch=$('batch').open;const list=batch?$('items').value.split('\n').map(x=>x.trim()).filter(Boolean):[$('title').value.trim()].filter(Boolean)
 if(!list.length||list.length>50)return alert('请输入 1 至 50 件商品')
 rows=[];$('results').replaceChildren()
-for(const id of ['items','examples','save','run'])$(id).disabled=true
+for(const id of ['market','category','title','desc','poc','items','examples','save','run'])$(id).disabled=true
 for(const input of list){
 $('status').textContent='审核中 '+(rows.length+1)+' / '+list.length
 const card=document.createElement('article');$('results').append(card)
 function add(tag,value){const el=document.createElement(tag);el.textContent=value;card.append(el);return el}
 add('h3',input)
 try{
-const res=await fetch('/review',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({input})})
-const r=await res.json();rows.push(r);add('small',r.decision+'　/　'+r.mode)
+const res=await fetch('/review',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({market:$('market').value,product_category:$('category').value,product_title:input,product_description:batch?'':$('desc').value,poc:$('poc').checked})})
+const r=await res.json();rows.push(r);add('b',r.decision+' · '+r.route+' / '+r.risk_level);add('p',r.reason);add('p','建议 · '+r.recommendation);add('small',r.mode)
+add('p',r.item.product_description);add('small','提取与检索 JSON · '+(r.item.poc?'POC 测试':'常规模式'));add('pre',JSON.stringify(r.facts,null,2))
 for(const [key,label] of Object.entries({product:'商品',brand:'品牌',claims:'宣称',credentials:'资质自述'}))if(r.facts[key]?.length)add('p',label+' · '+r.facts[key].join('、'))
 for(const h of r.hits){
-add('hr','');add('b',h.id+'　'+h.domain);add('p','原文 · '+h.evidence.join(' / '))
-for(const [k,v] of Object.entries({policy:'政策',guidance:'指引',violation:'违规条件',exception:'例外与边界'}))add('p',v+' · '+h[k])
-if(h.analysis!==h.guidance)add('p','模型分析 · '+h.analysis)
-const a=add('a',h.source+' ↗');a.href=h.url;a.target='_blank';a.rel='noopener'
+add('hr','');add('b',(h.mock?'模拟规则 · ':'')+h.id+'　'+h.domain);add('p','原文 · '+(h.evidence.join(' / ')||'主题召回，需核对原文'))
+for(const [k,v] of Object.entries({policy:'政策',guidance:'指引',violation:'违规条件',exception:'例外与边界',action:'处理措施'}))add('p',v+' · '+h[k])
+const f=r.findings.find(x=>x.policy_id===h.id);if(f)add('pre',JSON.stringify(f,null,2))
+if(h.mock){add('small',h.source);continue}const a=add('a',h.source+' ↗');a.href=h.url;a.target='_blank';a.rel='noopener'
 }
 }catch{rows.push({input,error:true});add('b','审核失败，请检查服务和输入长度')}
 }
-$('status').textContent='共 '+rows.length+' 件 · 待复核 '+rows.filter(x=>x.hits?.length).length+' · 失败 '+rows.filter(x=>x.error).length
-for(const id of ['items','examples','save','run'])$(id).disabled=false
+$('status').textContent='共 '+rows.length+' 件 · 待复核 '+rows.filter(x=>x.decision==='REVIEW').length+' · 失败 '+rows.filter(x=>x.error).length
+for(const id of ['market','category','title','desc','poc','items','examples','save','run'])$(id).disabled=false
 }
 </script></html>

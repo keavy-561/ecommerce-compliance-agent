@@ -12,24 +12,62 @@ async function generate(task,data){
  return JSON.parse((await res.json()).choices[0].message.content)
 }
 function failure(e){return /^HTTP [0-9]{3}$/.test(e.message)?e.message:'连接超时、配置或响应异常'}
-async function review(input){
- let facts={}, mode=key?'云端 API · '+model:'未配置 API Key · 仅词典初筛', notes={}
+const mock=require('./mock.json')
+const prompt=fs.readFileSync(path.join(__dirname,'dify/prompt.txt'),'utf8')
+async function review(data){
+ const item=typeof data==='string'?{product_title:data,product_description:'',product_category:'',market:'US'}:data
+ const {product_title,product_description,product_category,market}=item
+ if(market!=='US'||![product_title,product_description,product_category].every(x=>typeof x==='string')||!product_title.trim())throw Error()
+ const input=[product_title,product_description,product_category].filter(Boolean).join('\n')
+ const library=item.poc===true?[...rules,mock]:rules
+ let facts={}, mode=key?'云端 API · '+model:'未配置 API Key · 仅词典初筛',  extracted=false
  if(key)try{
- const obj=await generate('提取商品信息。返回 JSON，product,brand,claims,credentials 均为原文短语数组，另有 signals 数组，每项为 {quote:原文片段,topic:以下之一 广告功效/商标假冒/膳食补充剂/烟草电子烟}。没有则留空。', {input})
+ const obj=await generate(prompt,{product_title,product_description,product_category,market})
  const grounded=x=>typeof x==='string'&&x.trim()&&input.includes(x)
- for(const k of ['product','brand','claims','credentials']) facts[k]=obj[k].filter(grounded)
- facts.signals=obj.signals.filter(x=>grounded(x.quote))
+ for(const k of ['brand','claims','risk_keywords'])facts[k]=obj[k].filter(grounded)
+ facts.category=grounded(obj.category)?obj.category:product_category
+ facts.purpose=grounded(obj.purpose)?obj.purpose:''
+ facts.risk_categories=obj.risk_categories.filter(x=>[...rules,mock].some(r=>r.topic===x))
+ if(typeof obj.search_query!=='string'||!obj.search_query.trim())throw Error()
+ facts.search_query=obj.search_query
+ extracted=true
  }catch(e){mode=failure(e)+' · API 提取失败 · 词典初筛';facts={}}
- const hits=rules.flatMap((r,i)=>{
- const quotes=[...input.matchAll(new RegExp(r.terms,'gi'))].map(m=>m[0])
- for(const s of facts.signals||[])if(s.topic===['广告功效','商标假冒','膳食补充剂','烟草电子烟'][i])quotes.push(s.quote)
- return quotes.length?[{...r,evidence:[...new Set(quotes)]}]:[]
+ let hits=library.flatMap(r=>{
+ const evidence=[...new Set(input.match(new RegExp(r.terms,'gi'))||[])]
+ const viaTopic=facts.risk_categories?.includes(r.topic)||facts.search_query?.includes(r.topic)||new RegExp(r.terms,"i").test(facts.search_query||"")
+ return evidence.length||viaTopic?[{...r,evidence}]:[]
  })
- if(hits.length&&facts.signals)try{
- const out=await generate('仅据检索到的条款逐条分析，中文说明原文风险、可能例外和缺失证据，不做最终裁决。返回 JSON 对象，以规则 id 为键，简短分析字符串为值。',{input,facts,hits})
- for(const h of hits){if(typeof out[h.id]!=='string'||!out[h.id].trim())throw Error();notes[h.id]=out[h.id]}
- }catch(e){mode=failure(e)+' · API 提取成功 · 分析降级为规则提示'}
- return {input,mode,facts,hits:hits.map(h=>({...h,analysis:notes[h.id]||h.guidance})),decision:hits.length?'人工复核':'未命中 · 不代表通过',time:new Date().toISOString(),version:'US-0.2'}
+ if(!extracted){
+ const risk_keywords=[...new Set(hits.flatMap(h=>h.evidence))]
+ const risk_categories=hits.map(h=>h.topic)
+ facts={category:product_category,purpose:'',brand:[],claims:[],risk_keywords,risk_categories,search_query:['美国',product_category,...risk_categories,...risk_keywords,'政策限制'].filter(Boolean).join(' ')}
+ }
+ const score=r=>Number(facts.search_query.includes(r.topic))+Number(new RegExp(r.terms,'i').test(facts.search_query))+Number(r.evidence.length>0)
+ hits=hits.sort((a,b)=>score(b)-score(a)).slice(0,5)
+ const manual=reason=>({decision:'REVIEW',risk_level:'UNKNOWN',reason,recommendation:'提交人工复核，核对原文、适用政策和证明材料。',findings:[]})
+ let result=manual(!hits.length?'未检索到相关政策，无法判断。':'仅有词典线索，未完成模型判断。')
+ if(hits.length&&extracted)try{
+ const context=hits.map(({terms,...rule})=>rule)
+ const out=await generate(fs.readFileSync(path.join(__dirname,'dify/judge.txt'),'utf8'),{product_title,product_description,market,product_category,context})
+ const valid=x=>typeof x==='string'&&x.trim()
+ const check=x=>{if(!x)throw Error('invalid')}
+ check(['PASS','REVIEW','BLOCK'].includes(out.decision)&&['LOW','MEDIUM','HIGH','UNKNOWN'].includes(out.risk_level)&&valid(out.reason)&&valid(out.recommendation))
+ check(Array.isArray(out.findings)&&out.findings.length===hits.length)
+ const findings=hits.map(h=>{
+ const f=out.findings.find(x=>x.policy_id===h.id)
+ check(f&&['CLEAR','UNCERTAIN','CONFIRMED'].includes(f.status)&&[f.guidance_analysis,f.violation_analysis,f.exception_analysis].every(valid))
+ check(Array.isArray(f.evidence)&&f.evidence.every(x=>valid(x)&&input.includes(x)))
+ return {policy_id:h.id,policy_basis:h.policy,risk_category:h.domain,status:f.status,evidence:f.evidence,guidance_analysis:f.guidance_analysis,violation_analysis:f.violation_analysis,exception_analysis:f.exception_analysis}
+ })
+ const safe=out.decision==='REVIEW'||(!hits.some(h=>h.mock)&&findings.every(f=>f.evidence.length&&f.status!=='UNCERTAIN')&&(
+ out.decision==='PASS'&&out.risk_level==='LOW'&&findings.every(f=>f.status==='CLEAR')||
+ out.decision==='BLOCK'&&out.risk_level==='HIGH'&&findings.some(f=>f.status==='CONFIRMED'&&f.policy_id==='RS-02')))
+ result={...(safe?{decision:out.decision,risk_level:out.risk_level,reason:out.reason,recommendation:out.recommendation}:manual('证据、处理措施或模拟规则不支持自动分流。')),findings}
+ }catch(e){mode+=' · 判断未完成';result=manual('模型调用或引用校验失败，无法可靠判断。')}
+ const route={PASS:'建议通过',REVIEW:'人工复核',BLOCK:'建议拦截'}[result.decision]
+ const summary={}
+ for(const k of ['policy_id','policy_basis','risk_category','exception_analysis','evidence'])summary[k]=result.findings.flatMap(f=>f[k])
+ return {item,input,mode,facts,hits,...result,...summary,route,time:new Date().toISOString(),version:'US-0.4'}
 }
 module.exports=review
 if(require.main===module)http.createServer(async(req,res)=>{
@@ -39,7 +77,7 @@ if(require.main===module)http.createServer(async(req,res)=>{
  if(req.url==='/'&&req.method==='GET'){res.setHeader('Content-Type','text/html;charset=utf-8');return res.end(fs.readFileSync(path.join(__dirname,'index.html')))}
  if(req.url!=='/review'||req.method!=='POST'||req.headers['content-type']!=='application/json')throw Error()
  let body='';req.setEncoding('utf8');for await(const chunk of req){body+=chunk;if(body.length>30000)throw Error()}
- const {input}=JSON.parse(body);if(typeof input!=='string'||!input.trim())throw Error()
+ const data=JSON.parse(body),input=typeof data.input==='string'?data.input:data
  res.setHeader('Content-Type','application/json');res.end(JSON.stringify(await review(input)))
  }catch{res.writeHead(400);res.end()}
 }).listen(8731,'127.0.0.1',()=>console.log('http://127.0.0.1:8731'))

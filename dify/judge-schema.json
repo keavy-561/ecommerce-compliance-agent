@@ -1,0 +1,96 @@
+{
+  "type": "object",
+  "properties": {
+    "decision": {
+      "type": "string",
+      "enum": [
+        "PASS",
+        "REVIEW",
+        "BLOCK"
+      ]
+    },
+    "risk_level": {
+      "type": "string",
+      "enum": [
+        "LOW",
+        "MEDIUM",
+        "HIGH",
+        "UNKNOWN"
+      ]
+    },
+    "reason": {
+      "type": "string",
+      "minLength": 1
+    },
+    "recommendation": {
+      "type": "string",
+      "minLength": 1
+    },
+    "findings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "policy_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "risk_category": {
+            "type": "string",
+            "minLength": 1
+          },
+          "evidence": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "policy_basis": {
+            "type": "string",
+            "minLength": 1
+          },
+          "guidance_analysis": {
+            "type": "string",
+            "minLength": 1
+          },
+          "violation_analysis": {
+            "type": "string",
+            "minLength": 1
+          },
+          "exception_analysis": {
+            "type": "string",
+            "minLength": 1
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "CLEAR",
+              "UNCERTAIN",
+              "CONFIRMED"
+            ]
+          }
+        },
+        "required": [
+          "policy_id",
+          "risk_category",
+          "evidence",
+          "policy_basis",
+          "guidance_analysis",
+          "violation_analysis",
+          "exception_analysis",
+          "status"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "decision",
+    "risk_level",
+    "reason",
+    "recommendation",
+    "findings"
+  ],
+  "additionalProperties": false
+}
