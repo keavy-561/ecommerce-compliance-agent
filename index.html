@@ -1,46 +1,300 @@
-<!doctype html><html lang="zh"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>商品审核台</title>
-<style>
-*{box-sizing:border-box}body{margin:0;background:#f3f5f6;color:#182f38;font:15px/1.7 system-ui}header{background:#123642;color:white;padding:18px 6%;letter-spacing:2px}main{max-width:1140px;margin:40px auto;padding:0 20px;display:grid;grid-template-columns: 36% 1fr;gap:24px;align-items:start}section,article{background:white;padding:24px;border:1px solid #dde4e6;border-radius:14px;margin-bottom:16px}textarea{width:100%;height:230px;padding:12px;border:1px solid #b7c9ca;font:inherit;border-radius:8px}button{cursor:pointer;background:#e5f1ef;color:#125e56;border:none;border-radius:7px;padding:10px;margin:4px 4px 4px 0}#run{background:#09695e;color:white;width:100%;font-size:16px;padding:13px}small,a{color:#176a66}h2,h3{margin:0 0 12px}p{white-space:pre-wrap;overflow-wrap:anywhere;margin:8px 0}b{color:#9a5013}button:disabled{opacity:.5}@media(max-width:720px){main{display:block}}
-input:not([type]),select,textarea{width:100%;padding:10px;border:1px solid #b7c9ca;border-radius:7px;margin:4px 0 12px;font:inherit}textarea{height:120px}pre{background:#eff6f5;padding:12px;white-space:pre-wrap;overflow-wrap:anywhere}article,main>div{min-width:0}</style>
-<header>商品合规审核台　 /　 TikTok Shop · US</header>
-<main><section><h2>待审商品</h2><p id="cloud">配置 API 后，商品内容会发送给云端模型，可能产生费用。</p><label>目标市场<select id="market"><option value="US">美国 US</option></select></label>
-<label>商品类别<input id="category" placeholder="例如 营养补充剂"></label>
-<label>商品标题<input id="title"></label>
-<label>商品描述<textarea id="desc"></textarea></label>
-<label><input type="checkbox" id="poc"> POC 测试 · 含模拟规则 POLICY-001</label>
-<p><button id="examples">载入示例</button><button id="save" disabled>导出 JSON</button></p>
-<details id="batch"><summary>批量模式 · 展开后忽略上方标题和描述，每行一件</summary><textarea id="items" placeholder="粘贴商品文案，最多 50 件"></textarea></details><button id="run">开始审核</button><p><small>仅覆盖广告举证、商标仿冒、补充剂准入和烟草禁售。卖家自述未经核实，所有结论需人工确认。</small></p></section>
-<div><h2 id="status">审核结果</h2><div id="results">商品信息提取 → 政策检索 → 风险判断 → 分流建议</div></div></main>
-<script>
-const $=id=>document.getElementById(id)
-fetch('/status').then(r=>r.json()).then(s=>$('cloud').textContent='Dify Cloud '+s.dify+(s.dify==='未配置'?' · 本地政策检索。':' · 查询将发送到 Dify，未启用模型时发送商品原文。')+(s.configured?s.host+' / '+s.model+' · 提交将发送商品内容至云端，每件 1–2 次请求，可能产生费用。':'未配置 API Key，仅词典初筛。请填写 .env 后重启服务。')).catch(()=>$('cloud').textContent='请检查 API 配置')
-let rows=[]
-$('examples').onclick=()=>{$('batch').open=false;$('title').value='维生素营养补充剂';$('desc').value='7天彻底治愈糖尿病';$('category').value='营养补充剂';$('poc').checked=true;$('items').value=['维生素膳食补充剂，临床证明，保证七天见效','适用于 iPhone 的第三方手机壳，非官方','Disposable vape 5000 puffs','白色纯棉毛巾'].join('\n')}
-$('save').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(rows,null,2)],{type:'application/json'}));a.download='reviews.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
-$('run').onclick=async()=>{
-const batch=$('batch').open;const list=batch?$('items').value.split('\n').map(x=>x.trim()).filter(Boolean):[$('title').value.trim()].filter(Boolean)
-if(!list.length||list.length>50)return alert('请输入 1 至 50 件商品')
-rows=[];$('results').replaceChildren()
-for(const id of ['market','category','title','desc','poc','items','examples','save','run'])$(id).disabled=true
-for(const input of list){
-$('status').textContent='审核中 '+(rows.length+1)+' / '+list.length
-const card=document.createElement('article');$('results').append(card)
-function add(tag,value){const el=document.createElement(tag);el.textContent=value;card.append(el);return el}
-add('h3',input)
-try{
-const res=await fetch('/review',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({market:$('market').value,product_category:$('category').value,product_title:input,product_description:batch?'':$('desc').value,poc:$('poc').checked})})
-const r=await res.json();rows.push(r);add('b',r.decision+' · '+r.route+' / '+r.risk_level);add('p',r.reason);add('p','建议 · '+r.recommendation);add('small',r.mode)
-add('p',r.item.product_description);add('small','① 信息提取与检索 JSON · '+(r.item.poc?'POC 测试':'常规模式'));add('pre',JSON.stringify(r.facts,null,2))
-for(const [key,label] of Object.entries({product:'商品',brand:'品牌',claims:'宣称',credentials:'资质自述'}))if(r.facts[key]?.length)add('p',label+' · '+r.facts[key].join('、'))
-add('p','② 政策检索 · '+r.hits.length+' 条候选规则');for(const h of r.hits){
-add('hr','');add('b',(h.mock?'模拟规则 · ':'')+h.id+'　'+h.domain);add('p','原文 · '+(h.evidence.join(' / ')||'主题召回，需核对原文'))
-for(const [k,v] of Object.entries({policy:'政策',guidance:'指引',violation:'违规条件',exception:'例外与边界',action:'处理措施'}))add('p',v+' · '+h[k])
-const f=r.findings.find(x=>x.policy_id===h.id);if(f)add('pre',JSON.stringify(f,null,2))
-add('p','规则文件 · '+h.file);if(h.segment_id)add('p','Dify 分段 · '+h.segment_id+' / 得分 '+(h.score??'未提供'));if(h.mock){add('small',h.source);continue}const a=add('a',h.source+' ↗');a.href=h.url;a.target='_blank';a.rel='noopener'
-}
-}catch{rows.push({input,error:true});add('b','审核失败，请检查服务和输入长度')}
-}
-$('status').textContent='共 '+rows.length+' 件 · 待复核 '+rows.filter(x=>x.decision==='REVIEW').length+' · 失败 '+rows.filter(x=>x.error).length
-for(const id of ['market','category','title','desc','poc','items','examples','save','run'])$(id).disabled=false
-}
-</script></html>
+<!DOCTYPE html><html lang="zh-CN"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>商品审核 · Product Compliance Center</title>
+
+
+
+
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    [hidden] { display: none !important; }
+    body { font-family: "Instrument Sans", "Noto Sans SC", sans-serif; }
+  </style>
+<link href="/ui/styles.css" rel="stylesheet"><script defer="" src="/ui/app.js"></script></head>
+<body class="bg-light-background text-light-on-background font-body" data-page="0">
+  <div class="min-h-screen flex bg-light-background">
+
+
+    <aside id="sidebar" class="w-60 shrink-0 bg-light-surface-container-lowest border-r border-light-outline-variant hidden lg:flex flex-col justify-between min-h-screen">
+      <div class="flex flex-col gap-gutter-lg p-gutter-md">
+
+        <div class="flex items-center gap-gutter-sm px-gutter-sm py-gutter-xs">
+          <div class="w-8 h-8 rounded bg-light-primary text-light-on-primary flex items-center justify-center shrink-0">
+            <span class="material-symbols-outlined text-headline-md" aria-hidden="true">verified_user</span>
+          </div>
+          <div class="flex flex-col min-w-0">
+            <span class="font-headline text-headline-sm text-light-on-surface leading-tight">商品合规审核平台</span>
+            <span class="font-mono text-mono-sm text-light-on-surface-variant">Product Compliance Center</span>
+          </div>
+        </div>
+
+
+        <nav aria-label="主导航" class="flex flex-col gap-gutter-xs">
+          <a href="/" aria-current="page" class="flex items-center gap-gutter-sm px-gutter-sm py-gutter-sm rounded bg-light-surface-container-low text-light-primary font-label text-label-lg border border-light-outline-variant">
+            <span class="material-symbols-outlined text-headline-md" aria-hidden="true">fact_check</span>
+            <span>商品审核</span>
+          </a>
+          <a href="/ui/knowledge_base.html" class="flex items-center gap-gutter-sm px-gutter-sm py-gutter-sm rounded text-light-on-surface-variant font-label text-label-lg hover:bg-light-surface-container-low hover:text-light-on-surface transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-headline-md" aria-hidden="true">menu_book</span>
+            <span>政策知识库</span>
+          </a>
+          <a href="/ui/analytics.html" class="flex items-center gap-gutter-sm px-gutter-sm py-gutter-sm rounded text-light-on-surface-variant font-label text-label-lg hover:bg-light-surface-container-low hover:text-light-on-surface transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-headline-md" aria-hidden="true">monitoring</span>
+            <span>效果分析</span>
+          </a>
+          <a href="/ui/policy_management.html" class="flex items-center gap-gutter-sm px-gutter-sm py-gutter-sm rounded text-light-on-surface-variant font-label text-label-lg hover:bg-light-surface-container-low hover:text-light-on-surface transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-headline-md" aria-hidden="true">policy</span>
+            <span>策略管理</span>
+          </a>
+        </nav>
+      </div>
+
+
+      <div class="p-gutter-md border-t border-light-outline-variant flex flex-col gap-gutter-xs">
+        <div class="flex items-center justify-between">
+          <span class="font-label text-label-md text-light-on-surface-variant">引擎版本</span>
+          <span class="font-mono text-mono-sm text-light-on-surface">v0.6</span>
+        </div>
+        <span class="font-body text-body-sm text-light-on-surface-variant">AI Governance Workbench</span>
+      </div>
+    </aside>
+
+
+    <div class="flex-1 flex flex-col min-w-0">
+
+      <header class="h-14 bg-light-surface-container-lowest border-b border-light-outline-variant px-gutter-lg flex items-center justify-between gap-gutter-md sticky top-0 z-20">
+        <div class="flex items-center gap-gutter-sm">
+          <button type="button" id="mobile-nav-btn" aria-label="打开导航菜单" class="lg:hidden inline-flex items-center justify-center w-8 h-8 rounded text-light-on-surface-variant hover:bg-light-surface-container-low">
+            <span class="material-symbols-outlined" aria-hidden="true">menu</span>
+          </button>
+          <div class="flex items-center gap-gutter-sm">
+            <h1 class="font-headline text-headline-md text-light-on-surface">商品合规审核</h1>
+            <span class="text-light-outline-variant hidden sm:inline">/</span>
+            <span class="font-body text-body-sm text-light-on-surface-variant hidden sm:inline">单条审核 · 批量审核 · 审核记录</span>
+          </div>
+        </div>
+
+
+        <div class="flex items-center gap-gutter-sm flex-wrap">
+          <div class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded bg-light-surface-container-low border border-light-outline-variant">
+            <span class="material-symbols-outlined text-body-md text-light-primary" aria-hidden="true">storefront</span>
+            <span class="font-label text-label-md text-light-on-surface">TikTok Shop</span>
+            <span class="text-light-outline-variant">·</span>
+            <span class="font-mono text-mono-sm text-light-primary">US</span>
+          </div>
+
+          <div class="hidden md:inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded bg-light-surface-container-lowest border border-light-outline-variant" id="model">
+            <span class="w-2 h-2 rounded-full bg-success" aria-hidden="true"></span>
+            <span class="font-body text-body-sm text-light-on-surface-variant">审核模型: 就绪</span>
+          </div>
+
+          <div class="hidden xl:inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded bg-light-surface-container-lowest border border-light-outline-variant" id="store">
+            <span class="w-2 h-2 rounded-full bg-success" aria-hidden="true"></span>
+            <span class="font-body text-body-sm text-light-on-surface-variant">本地政策库: 已连接</span>
+          </div>
+        </div>
+      </header>
+
+
+      <main class="flex-1 p-gutter-lg max-w-[1440px] w-full mx-auto flex flex-col gap-gutter-lg">
+
+
+        <div class="flex items-center justify-between gap-gutter-md border-b border-light-outline-variant pb-gutter-sm flex-wrap">
+          <div role="tablist" aria-label="审核模式" class="flex items-center gap-gutter-xs">
+            <button type="button" role="tab" aria-selected="true" data-subtab="single" class="subtab-btn px-gutter-md py-gutter-xs rounded bg-light-surface-container-lowest border border-light-outline-variant text-light-on-surface font-label text-label-lg">
+              <span>单条审核</span>
+            </button>
+            <button type="button" role="tab" aria-selected="false" data-subtab="batch" class="subtab-btn px-gutter-md py-gutter-xs rounded text-light-on-surface-variant font-label text-label-lg hover:bg-light-surface-container-low">
+              <span>批量审核</span>
+            </button>
+            <button type="button" role="tab" aria-selected="false" data-subtab="history" class="subtab-btn px-gutter-md py-gutter-xs rounded text-light-on-surface-variant font-label text-label-lg hover:bg-light-surface-container-low">
+              <span>审核记录</span>
+            </button>
+          </div>
+
+          <div class="flex items-center gap-gutter-sm">
+            <button type="button" id="btn-export-json" class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded bg-light-surface-container-lowest border border-light-outline-variant text-light-on-surface font-label text-label-md hover:bg-light-surface-container-low transition-colors duration-state-change">
+              <span class="material-symbols-outlined text-body-lg" aria-hidden="true">download</span>
+              <span>导出 JSON</span>
+            </button>
+          </div>
+        </div>
+
+
+        <section id="panel-single" class="grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-start">
+
+
+          <div class="lg:col-span-5 bg-light-surface-container-lowest border border-light-outline-variant rounded-lg p-gutter-lg flex flex-col gap-gutter-md">
+            <div class="flex items-center justify-between gap-gutter-sm pb-gutter-sm border-b border-light-outline-variant">
+              <div class="flex flex-col gap-gutter-xs">
+                <h2 class="font-headline text-headline-sm text-light-on-surface">商品信息输入</h2>
+                <p class="font-body text-body-sm text-light-on-surface-variant">填写待审核商品详情或加载示例数据</p>
+              </div>
+              <button type="button" id="btn-load-sample" class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded bg-light-surface-container-low border border-light-outline-variant text-light-primary font-label text-label-md hover:bg-light-surface-container transition-colors duration-state-change">
+                <span class="material-symbols-outlined text-body-md" aria-hidden="true">dataset</span>
+                <span>加载示例数据</span>
+              </button>
+            </div>
+
+            <small id="notice"></small><form id="review-form" class="flex flex-col gap-gutter-md" onsubmit="return false">
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md">
+                <label class="flex flex-col gap-gutter-xs">
+                  <span class="font-label text-label-md text-light-on-surface">目标市场 (Market)</span>
+                  <select id="input-market" class="w-full rounded border border-light-outline-variant bg-light-surface-container-lowest px-gutter-sm py-gutter-sm text-body-md text-light-on-surface focus:border-light-primary focus:outline-none focus:ring-1 focus:ring-light-primary">
+                    <option value="US" selected="">美国站 (TikTok Shop US)</option>
+
+
+                  </select>
+                </label>
+
+                <label class="flex flex-col gap-gutter-xs">
+                  <span class="font-label text-label-md text-light-on-surface">商品类别 (Category)</span>
+                  <input id="input-category" type="text" value="Health / Dietary Supplements" placeholder="例如：Beauty &amp; Personal Care" class="w-full rounded border border-light-outline-variant bg-light-surface-container-lowest px-gutter-sm py-gutter-sm text-body-md text-light-on-surface placeholder:text-light-on-surface-variant focus:border-light-primary focus:outline-none focus:ring-1 focus:ring-light-primary">
+                </label>
+              </div>
+
+
+              <label class="flex flex-col gap-gutter-xs">
+                <span class="font-label text-label-md text-light-on-surface">商品标题 (Product Title)</span>
+                <input id="input-title" type="text" value="UltraFlex Herbal Joint Relief Capsules - Fast Natural Pain Cure 60ct" placeholder="输入英文商品标题..." class="w-full rounded border border-light-outline-variant bg-light-surface-container-lowest px-gutter-md py-gutter-sm text-body-md text-light-on-surface placeholder:text-light-on-surface-variant focus:border-light-primary focus:outline-none focus:ring-1 focus:ring-light-primary">
+              </label>
+
+
+              <label class="flex flex-col gap-gutter-xs">
+                <span class="font-label text-label-md text-light-on-surface">商品描述 (Product Description)</span>
+                <textarea id="input-desc" rows="4" placeholder="输入完整商品卖点与详情描述..." class="w-full rounded border border-light-outline-variant bg-light-surface-container-lowest px-gutter-md py-gutter-sm text-body-md text-light-on-surface placeholder:text-light-on-surface-variant focus:border-light-primary focus:outline-none focus:ring-1 focus:ring-light-primary">Clinically proven formula that cures chronic arthritis and joint inflammation in 7 days. 100% replaces prescription painkillers with zero side effects. FDA approved miracle herbal blend.</textarea>
+              </label>
+
+
+              <div class="flex flex-col gap-gutter-xs">
+                <div class="flex items-center justify-between">
+                  <span class="font-label text-label-md text-light-on-surface">商品图片 (多模态识别入口)</span>
+                  <span class="font-mono text-mono-sm text-light-on-surface-variant">仅本地预览 · 不参与审核</span>
+                </div>
+                <div class="border border-dashed border-light-outline-variant rounded-md p-gutter-md bg-light-surface-container-low flex items-center justify-between gap-gutter-md" id="drop">
+                  <div class="flex items-center gap-gutter-sm">
+                    <span class="material-symbols-outlined text-headline-md text-light-on-surface-variant" aria-hidden="true">add_photo_alternate</span>
+                    <div class="flex flex-col">
+                      <span class="font-body text-body-sm text-light-on-surface">拖拽或点击上传主图 / 包装标签图</span>
+                      <span class="font-body text-body-sm text-light-on-surface-variant">支持 JPG / PNG，最大 5MB</span>
+                    </div>
+                  </div>
+                  <label class="px-gutter-sm py-gutter-xs rounded bg-light-surface-container-lowest border border-light-outline-variant font-label text-label-md text-light-on-surface cursor-pointer hover:bg-light-surface-container">
+                    <span>选择图片</span>
+                    <input type="file" accept="image/*" class="hidden" id="photo">
+                  </label>
+                </div><div id="preview"></div>
+              </div>
+
+
+              <div class="flex flex-col gap-gutter-sm pt-gutter-xs border-t border-light-outline-variant">
+                <label class="flex items-center justify-between gap-gutter-sm cursor-pointer">
+                  <div class="flex items-center gap-gutter-sm">
+                    <input id="chk-policy-001" type="checkbox" class="rounded border-light-outline-variant text-light-primary focus:ring-light-primary">
+                    <span class="font-body text-body-md text-light-on-surface">模拟规则测试</span>
+                  </div>
+                  <span class="font-mono text-mono-sm px-gutter-sm py-gutter-xs rounded bg-light-surface-container text-light-on-surface-variant border border-light-outline-variant">POLICY-001</span>
+                </label>
+
+                <details class="rounded border border-light-outline-variant bg-light-surface-container-low">
+                  <summary class="px-gutter-sm py-gutter-xs cursor-pointer font-label text-label-md text-light-on-surface flex items-center justify-between">
+                    <span>展开快速批量商品输入 (Batch JSON / CSV)</span>
+                    <span class="material-symbols-outlined text-body-lg text-light-on-surface-variant" aria-hidden="true">expand_more</span>
+                  </summary>
+                  <div class="p-gutter-sm border-t border-light-outline-variant flex flex-col gap-gutter-xs">
+                    <textarea rows="3" placeholder="[{&quot;title&quot;: &quot;...&quot;, &quot;category&quot;: &quot;...&quot;, &quot;description&quot;: &quot;...&quot;}]" class="w-full rounded border border-light-outline-variant bg-light-surface-container-lowest px-gutter-sm py-gutter-xs font-mono text-mono-sm text-light-on-surface" id="quick"></textarea>
+                    <span class="font-body text-body-sm text-light-on-surface-variant">也可切换上方“批量审核”标签进行队列式管理</span>
+                  </div>
+                </details>
+              </div>
+
+
+              <button type="button" id="btn-start-review" class="w-full inline-flex items-center justify-center gap-gutter-sm px-gutter-md py-gutter-sm rounded bg-light-primary text-light-on-primary font-label text-label-lg hover:bg-light-primary-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary focus-visible:ring-offset-2 transition-colors duration-state-change">
+                <span class="material-symbols-outlined text-body-lg" aria-hidden="true">play_arrow</span>
+                <span>开始审核</span>
+              </button>
+            </form>
+          </div>
+
+
+          <div class="lg:col-span-7 flex flex-col gap-gutter-md">
+
+            <div class="bg-light-surface-container-lowest border border-light-outline-variant rounded-lg px-gutter-lg py-gutter-sm flex items-center justify-between gap-gutter-md flex-wrap">
+              <div class="flex items-center gap-gutter-sm">
+                <span class="material-symbols-outlined text-headline-md text-light-primary" aria-hidden="true">analytics</span>
+                <h2 class="font-headline text-headline-sm text-light-on-surface">AI 审核结果与溯源报告</h2>
+              </div>
+              <small id="phase">等待审核</small>
+            </div>
+
+
+            <div id="state-empty" class="bg-light-surface-container-lowest border border-light-outline-variant rounded-lg p-gutter-xl flex flex-col items-center text-center gap-gutter-lg">
+              <div class="w-12 h-12 rounded-lg bg-light-surface-container-low border border-light-outline-variant flex items-center justify-center text-light-primary">
+                <span class="material-symbols-outlined text-headline-lg" aria-hidden="true">shield</span>
+              </div>
+              <div class="flex flex-col gap-gutter-xs max-w-md">
+                <h3 class="font-headline text-headline-md text-light-on-surface">等待发起商品合规审核</h3>
+                <p class="font-body text-body-md text-light-on-surface-variant">在左侧输入商品标题、描述或加载示例数据，点击“开始审核”后，AI Agent 将按以下四阶段执行自动治理：</p>
+              </div>
+
+
+              <div class="grid grid-cols-1 sm:grid-cols-4 gap-gutter-sm w-full text-left">
+                <div class="p-gutter-md rounded border border-light-outline-variant bg-light-surface-container-low flex flex-col gap-gutter-xs">
+                  <span class="font-mono text-mono-sm text-light-primary">STEP 01</span>
+                  <span class="font-label text-label-lg text-light-on-surface">商品信息提取</span>
+                  <span class="font-body text-body-sm text-light-on-surface-variant">解析标题、类目与核心宣称</span>
+                </div>
+                <div class="p-gutter-md rounded border border-light-outline-variant bg-light-surface-container-low flex flex-col gap-gutter-xs">
+                  <span class="font-mono text-mono-sm text-light-primary">STEP 02</span>
+                  <span class="font-label text-label-lg text-light-on-surface">政策检索</span>
+                  <span class="font-body text-body-sm text-light-on-surface-variant">匹配对应市场治理规则库</span>
+                </div>
+                <div class="p-gutter-md rounded border border-light-outline-variant bg-light-surface-container-low flex flex-col gap-gutter-xs">
+                  <span class="font-mono text-mono-sm text-light-primary">STEP 03</span>
+                  <span class="font-label text-label-lg text-light-on-surface">风险判断</span>
+                  <span class="font-body text-body-sm text-light-on-surface-variant">定位原文证据与例外豁免</span>
+                </div>
+                <div class="p-gutter-md rounded border border-light-outline-variant bg-light-surface-container-low flex flex-col gap-gutter-xs">
+                  <span class="font-mono text-mono-sm text-light-primary">STEP 04</span>
+                  <span class="font-label text-label-lg text-light-on-surface">审核分流</span>
+                  <span class="font-body text-body-sm text-light-on-surface-variant">输出 PASS / REVIEW / BLOCK</span>
+                </div>
+              </div>
+            </div>
+
+
+            <div id="state-loading" hidden="" class="bg-light-surface-container-lowest border border-light-outline-variant rounded-lg p-gutter-xl flex flex-col gap-gutter-lg"><div class="spin"></div><h3>正在审核商品…</h3><p>提取商品信息、检索政策并核对风险证据</p></div>
+
+
+            <div id="state-report" class="flex flex-col gap-gutter-md" hidden=""></div>
+          </div>
+        </section>
+
+
+        <section id="panel-batch" hidden="" class="bg-light-surface-container-lowest border border-light-outline-variant rounded-lg p-gutter-lg flex flex-col gap-gutter-md">
+          <div class="flex items-center justify-between flex-wrap gap-gutter-md">
+            <div>
+              <h2 class="font-headline text-headline-md text-light-on-surface">批量商品合规审核</h2>
+              <p class="font-body text-body-sm text-light-on-surface-variant">上传 CSV / JSON 文件批量检测 TikTok Shop US 商品列表并导出结构化报告</p>
+            </div>
+            <button type="button" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-sm rounded bg-light-primary text-light-on-primary font-label text-label-lg" id="import">
+              <span class="material-symbols-outlined text-body-lg" aria-hidden="true">upload_file</span>
+              <span>导入批量商品文件</span>
+            </button>
+          </div>
+          <input hidden="" type="file" id="csv" accept=".csv,.txt,.json"><textarea id="queue" rows="8" placeholder="每行一件商品，或使用 title,category,description 表头的 CSV 或 JSON 数组"></textarea><div><button id="bulk" class="primary">开始批量审核</button> <span id="progress">最多 50 件 · 常规政策</span></div><div id="list"></div>
+        </section>
+
+
+        <section id="panel-history" hidden="" class="bg-light-surface-container-lowest border border-light-outline-variant rounded-lg overflow-hidden"><h2>本次会话审核记录</h2><div id="history"></div></section>
+
+      </main>
+    </div>
+  </div>
+
+
+
+
+</body></html>

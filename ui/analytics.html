@@ -1,0 +1,342 @@
+<!DOCTYPE html><html lang="zh-CN"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>效果分析 · Product Compliance Center</title>
+
+
+
+
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    [hidden] { display: none !important; }
+    body { font-family: "Instrument Sans", "Noto Sans SC", sans-serif; }
+  </style>
+<link href="/ui/styles.css" rel="stylesheet"><script defer="" src="/ui/app.js"></script></head>
+<body class="bg-light-background text-light-on-background font-body" data-page="2">
+  <div class="min-h-screen flex bg-light-background">
+
+
+    <aside id="sidebar" class="w-60 shrink-0 bg-light-surface-container-lowest border-r border-light-outline-variant hidden lg:flex flex-col justify-between min-h-screen">
+      <div class="flex flex-col gap-gutter-lg p-gutter-md">
+        <div class="flex items-center gap-gutter-sm px-gutter-sm py-gutter-xs">
+          <div class="w-8 h-8 rounded bg-light-primary text-light-on-primary flex items-center justify-center shrink-0">
+            <span class="material-symbols-outlined text-headline-md" aria-hidden="true">verified_user</span>
+          </div>
+          <div class="flex flex-col min-w-0">
+            <span class="font-headline text-headline-sm text-light-on-surface leading-tight">商品合规审核平台</span>
+            <span class="font-mono text-mono-sm text-light-on-surface-variant">Product Compliance Center</span>
+          </div>
+        </div>
+
+        <nav aria-label="主导航" class="flex flex-col gap-gutter-xs">
+          <a href="/" class="flex items-center gap-gutter-sm px-gutter-sm py-gutter-sm rounded text-light-on-surface-variant font-label text-label-lg hover:bg-light-surface-container-low hover:text-light-on-surface transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-headline-md" aria-hidden="true">fact_check</span>
+            <span>商品审核</span>
+          </a>
+          <a href="/ui/knowledge_base.html" class="flex items-center gap-gutter-sm px-gutter-sm py-gutter-sm rounded text-light-on-surface-variant font-label text-label-lg hover:bg-light-surface-container-low hover:text-light-on-surface transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-headline-md" aria-hidden="true">menu_book</span>
+            <span>政策知识库</span>
+          </a>
+          <a href="/ui/analytics.html" aria-current="page" class="flex items-center gap-gutter-sm px-gutter-sm py-gutter-sm rounded bg-light-surface-container-low text-light-primary font-label text-label-lg border border-light-outline-variant">
+            <span class="material-symbols-outlined text-headline-md" aria-hidden="true">monitoring</span>
+            <span>效果分析</span>
+          </a>
+          <a href="/ui/policy_management.html" class="flex items-center gap-gutter-sm px-gutter-sm py-gutter-sm rounded text-light-on-surface-variant font-label text-label-lg hover:bg-light-surface-container-low hover:text-light-on-surface transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-headline-md" aria-hidden="true">policy</span>
+            <span>策略管理</span>
+          </a>
+        </nav>
+      </div>
+
+      <div class="p-gutter-md border-t border-light-outline-variant flex flex-col gap-gutter-xs">
+        <div class="flex items-center justify-between">
+          <span class="font-label text-label-md text-light-on-surface-variant">引擎版本</span>
+          <span class="font-mono text-mono-sm text-light-on-surface">v0.6</span>
+        </div>
+        <span class="font-body text-body-sm text-light-on-surface-variant">AI Governance Workbench</span>
+      </div>
+    </aside>
+
+
+    <div class="flex-1 flex flex-col min-w-0">
+      <header class="h-14 bg-light-surface-container-lowest border-b border-light-outline-variant px-gutter-lg flex items-center justify-between gap-gutter-md sticky top-0 z-20">
+        <div class="flex items-center gap-gutter-sm">
+          <button type="button" id="mobile-nav-btn" aria-label="打开导航菜单" class="lg:hidden inline-flex items-center justify-center w-8 h-8 rounded text-light-on-surface-variant hover:bg-light-surface-container-low">
+            <span class="material-symbols-outlined" aria-hidden="true">menu</span>
+          </button>
+          <div class="flex items-center gap-gutter-sm">
+            <h1 class="font-headline text-headline-md text-light-on-surface">治理效果分析</h1>
+            <span class="text-light-outline-variant hidden sm:inline">/</span>
+            <span class="font-body text-body-sm text-light-on-surface-variant hidden sm:inline">审核数据 · 模型评估 · 误判漏判分析</span>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-gutter-sm flex-wrap">
+          <div class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded bg-light-surface-container-low border border-light-outline-variant">
+            <span class="material-symbols-outlined text-body-md text-light-primary" aria-hidden="true">storefront</span>
+            <span class="font-label text-label-md text-light-on-surface">TikTok Shop</span>
+            <span class="text-light-outline-variant">·</span>
+            <span class="font-mono text-mono-sm text-light-primary">US</span>
+          </div>
+          <div class="hidden md:inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded bg-light-surface-container-lowest border border-light-outline-variant" id="model">
+            <span class="w-2 h-2 rounded-full bg-success" aria-hidden="true"></span>
+            <span class="font-body text-body-sm text-light-on-surface-variant">审核模型: 就绪</span>
+          </div>
+        </div>
+      </header>
+
+      <main class="flex-1 p-gutter-lg max-w-[1440px] w-full mx-auto flex flex-col gap-gutter-lg"><section id="actual" class="box"></section>
+
+
+        <div class="px-gutter-md py-gutter-sm rounded-lg bg-light-surface-container-low border border-light-outline-variant flex items-center justify-between gap-gutter-md flex-wrap">
+          <div class="flex items-center gap-gutter-sm">
+            <span class="material-symbols-outlined text-light-primary text-body-lg" aria-hidden="true">info</span>
+            <span class="font-body text-body-sm text-light-on-surface">
+              <strong>示例评测数据集标识：</strong>当前指标基于本地离线评测集（N=240 条 TikTok Shop US 样本），仅用于模型效果验证与策略迭代参考。
+            </span>
+          </div>
+          <span class="font-mono text-mono-sm px-gutter-sm py-gutter-xs rounded bg-light-surface-container-lowest border border-light-outline-variant text-light-on-surface-variant">Dataset: eval_us_v1.json</span>
+        </div>
+
+
+        <section class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-gutter-md items-stretch">
+          <article class="bg-light-surface-container-lowest border border-light-outline-variant rounded-lg p-gutter-lg flex flex-col justify-between gap-gutter-sm">
+            <span class="font-label text-label-md text-light-on-surface-variant">审核商品总数 (示例集)</span>
+            <div class="flex items-baseline justify-between">
+              <span class="font-headline text-display-lg text-light-on-surface tabular-nums">240</span>
+              <span class="font-mono text-mono-sm text-light-on-surface-variant">SKUs</span>
+            </div>
+          </article>
+
+          <article class="bg-light-surface-container-lowest border border-light-outline-variant rounded-lg p-gutter-lg flex flex-col justify-between gap-gutter-sm">
+            <span class="font-label text-label-md text-light-on-surface-variant">风险命中率</span>
+            <div class="flex items-baseline justify-between">
+              <span class="font-headline text-display-lg text-light-error tabular-nums">28.3%</span>
+              <span class="font-mono text-mono-sm text-light-on-surface-variant tabular-nums">68 / 240</span>
+            </div>
+          </article>
+
+          <article class="bg-light-surface-container-lowest border border-light-outline-variant rounded-lg p-gutter-lg flex flex-col justify-between gap-gutter-sm">
+            <span class="font-label text-label-md text-light-on-surface-variant">人工复核率</span>
+            <div class="flex items-baseline justify-between">
+              <span class="font-headline text-display-lg text-warning tabular-nums">14.6%</span>
+              <span class="font-mono text-mono-sm text-light-on-surface-variant tabular-nums">35 / 240</span>
+            </div>
+          </article>
+
+          <article class="bg-light-surface-container-lowest border border-light-outline-variant rounded-lg p-gutter-lg flex flex-col justify-between gap-gutter-sm">
+            <span class="font-label text-label-md text-light-on-surface-variant">模型准确率 (Accuracy)</span>
+            <div class="flex items-baseline justify-between">
+              <span class="font-headline text-display-lg text-success tabular-nums">91.7%</span>
+              <span class="font-mono text-mono-sm text-success tabular-nums">220 / 240</span>
+            </div>
+          </article>
+        </section>
+
+
+        <section class="grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-stretch">
+
+          <article class="lg:col-span-7 bg-light-surface-container-lowest border border-light-outline-variant rounded-lg p-gutter-lg flex flex-col gap-gutter-md">
+            <div class="flex items-center justify-between gap-gutter-sm">
+              <div>
+                <h2 class="font-headline text-headline-sm text-light-on-surface">商品审核趋势 (近 7 批次)</h2>
+                <p class="font-body text-body-sm text-light-on-surface-variant">按审核结果分布统计</p>
+              </div>
+              <div class="flex items-center gap-gutter-md text-body-sm">
+                <span class="inline-flex items-center gap-gutter-xs"><span class="w-2.5 h-2.5 rounded-sm bg-success"></span>PASS</span>
+                <span class="inline-flex items-center gap-gutter-xs"><span class="w-2.5 h-2.5 rounded-sm bg-warning"></span>REVIEW</span>
+                <span class="inline-flex items-center gap-gutter-xs"><span class="w-2.5 h-2.5 rounded-sm bg-light-error"></span>BLOCK</span>
+              </div>
+            </div>
+
+
+            <div class="w-full pt-gutter-sm">
+              <svg viewBox="0 0 560 180" class="w-full h-44" role="img" aria-label="近7批次商品审核趋势柱状图">
+                <line x1="30" y1="150" x2="540" y2="150" stroke="#C5C5D7" stroke-width="1"></line>
+                <line x1="30" y1="100" x2="540" y2="100" stroke="#EEECF8" stroke-width="1"></line>
+                <line x1="30" y1="50" x2="540" y2="50" stroke="#EEECF8" stroke-width="1"></line>
+
+                <g transform="translate(55,0)">
+                  <rect x="0" y="70" width="24" height="80" rx="2" fill="#0F766E"></rect>
+                  <rect x="0" y="52" width="24" height="18" rx="2" fill="#B45309"></rect>
+                  <rect x="0" y="34" width="24" height="18" rx="2" fill="#BA1A1A"></rect>
+                  <text x="12" y="168" text-anchor="middle" fill="#454654" font-size="11">12/10</text>
+                </g>
+                <g transform="translate(125,0)">
+                  <rect x="0" y="75" width="24" height="75" rx="2" fill="#0F766E"></rect>
+                  <rect x="0" y="55" width="24" height="20" rx="2" fill="#B45309"></rect>
+                  <rect x="0" y="42" width="24" height="13" rx="2" fill="#BA1A1A"></rect>
+                  <text x="12" y="168" text-anchor="middle" fill="#454654" font-size="11">12/11</text>
+                </g>
+                <g transform="translate(195,0)">
+                  <rect x="0" y="60" width="24" height="90" rx="2" fill="#0F766E"></rect>
+                  <rect x="0" y="40" width="24" height="20" rx="2" fill="#B45309"></rect>
+                  <rect x="0" y="25" width="24" height="15" rx="2" fill="#BA1A1A"></rect>
+                  <text x="12" y="168" text-anchor="middle" fill="#454654" font-size="11">12/12</text>
+                </g>
+                <g transform="translate(265,0)">
+                  <rect x="0" y="68" width="24" height="82" rx="2" fill="#0F766E"></rect>
+                  <rect x="0" y="50" width="24" height="18" rx="2" fill="#B45309"></rect>
+                  <rect x="0" y="32" width="24" height="18" rx="2" fill="#BA1A1A"></rect>
+                  <text x="12" y="168" text-anchor="middle" fill="#454654" font-size="11">12/13</text>
+                </g>
+                <g transform="translate(335,0)">
+                  <rect x="0" y="72" width="24" height="78" rx="2" fill="#0F766E"></rect>
+                  <rect x="0" y="54" width="24" height="18" rx="2" fill="#B45309"></rect>
+                  <rect x="0" y="36" width="24" height="18" rx="2" fill="#BA1A1A"></rect>
+                  <text x="12" y="168" text-anchor="middle" fill="#454654" font-size="11">12/14</text>
+                </g>
+                <g transform="translate(405,0)">
+                  <rect x="0" y="58" width="24" height="92" rx="2" fill="#0F766E"></rect>
+                  <rect x="0" y="42" width="24" height="16" rx="2" fill="#B45309"></rect>
+                  <rect x="0" y="22" width="24" height="20" rx="2" fill="#BA1A1A"></rect>
+                  <text x="12" y="168" text-anchor="middle" fill="#454654" font-size="11">12/15</text>
+                </g>
+                <g transform="translate(475,0)">
+                  <rect x="0" y="62" width="24" height="88" rx="2" fill="#0F766E"></rect>
+                  <rect x="0" y="46" width="24" height="16" rx="2" fill="#B45309"></rect>
+                  <rect x="0" y="28" width="24" height="18" rx="2" fill="#BA1A1A"></rect>
+                  <text x="12" y="168" text-anchor="middle" fill="#454654" font-size="11">12/16</text>
+                </g>
+              </svg>
+            </div>
+          </article>
+
+
+          <article class="lg:col-span-5 bg-light-surface-container-lowest border border-light-outline-variant rounded-lg p-gutter-lg flex flex-col justify-between gap-gutter-md">
+            <div class="flex flex-col gap-gutter-sm">
+              <h2 class="font-headline text-headline-sm text-light-on-surface">审核结果占比</h2>
+              <div class="w-full h-3 rounded-full overflow-hidden flex">
+                <div class="bg-success h-full" style="width: 57.1%"></div>
+                <div class="bg-warning h-full" style="width: 14.6%"></div>
+                <div class="bg-light-error h-full" style="width: 28.3%"></div>
+              </div>
+              <div class="grid grid-cols-3 gap-gutter-sm pt-gutter-xs">
+                <div class="flex flex-col">
+                  <span class="font-label text-label-md text-success">PASS</span>
+                  <span class="font-mono text-mono-md text-light-on-surface tabular-nums">57.1% (137)</span>
+                </div>
+                <div class="flex flex-col">
+                  <span class="font-label text-label-md text-warning">REVIEW</span>
+                  <span class="font-mono text-mono-md text-light-on-surface tabular-nums">14.6% (35)</span>
+                </div>
+                <div class="flex flex-col">
+                  <span class="font-label text-label-md text-light-error">BLOCK</span>
+                  <span class="font-mono text-mono-md text-light-on-surface tabular-nums">28.3% (68)</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="flex flex-col gap-gutter-sm pt-gutter-sm border-t border-light-outline-variant">
+              <h3 class="font-label text-label-lg text-light-on-surface">风险类别命中分布</h3>
+              <div class="flex flex-col gap-gutter-xs">
+                <div class="flex items-center justify-between text-body-sm">
+                  <span>Advertising Claims</span>
+                  <span class="font-mono tabular-nums">44% (30)</span>
+                </div>
+                <div class="w-full h-1.5 rounded-full bg-light-surface-container"><div class="h-full bg-light-primary rounded-full" style="width: 44%"></div></div>
+
+                <div class="flex items-center justify-between text-body-sm">
+                  <span>Restricted Products</span>
+                  <span class="font-mono tabular-nums">28% (19)</span>
+                </div>
+                <div class="w-full h-1.5 rounded-full bg-light-surface-container"><div class="h-full bg-light-primary rounded-full" style="width: 28%"></div></div>
+
+                <div class="flex items-center justify-between text-body-sm">
+                  <span>Product Compliance</span>
+                  <span class="font-mono tabular-nums">18% (12)</span>
+                </div>
+                <div class="w-full h-1.5 rounded-full bg-light-surface-container"><div class="h-full bg-light-primary rounded-full" style="width: 18%"></div></div>
+
+                <div class="flex items-center justify-between text-body-sm">
+                  <span>Intellectual Property</span>
+                  <span class="font-mono tabular-nums">10% (7)</span>
+                </div>
+                <div class="w-full h-1.5 rounded-full bg-light-surface-container"><div class="h-full bg-light-primary rounded-full" style="width: 10%"></div></div>
+              </div>
+            </div>
+          </article>
+        </section>
+
+
+        <section class="grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-stretch">
+          <article class="lg:col-span-5 bg-light-surface-container-lowest border border-light-outline-variant rounded-lg p-gutter-lg flex flex-col gap-gutter-md">
+            <h2 class="font-headline text-headline-sm text-light-on-surface">模型评估与误判/漏判统计</h2>
+            <div class="grid grid-cols-3 gap-gutter-sm">
+              <div class="p-gutter-sm rounded bg-light-surface-container-low border border-light-outline-variant flex flex-col">
+                <span class="font-label text-label-md text-light-on-surface-variant">Precision</span>
+                <span class="font-headline text-headline-md text-light-on-surface tabular-nums">92.4%</span>
+              </div>
+              <div class="p-gutter-sm rounded bg-light-surface-container-low border border-light-outline-variant flex flex-col">
+                <span class="font-label text-label-md text-light-on-surface-variant">Recall</span>
+                <span class="font-headline text-headline-md text-light-on-surface tabular-nums">89.8%</span>
+              </div>
+              <div class="p-gutter-sm rounded bg-light-surface-container-low border border-light-outline-variant flex flex-col">
+                <span class="font-label text-label-md text-light-on-surface-variant">Accuracy</span>
+                <span class="font-headline text-headline-md text-light-on-surface tabular-nums">91.7%</span>
+              </div>
+            </div>
+            <div class="grid grid-cols-2 gap-gutter-sm">
+              <div class="p-gutter-md rounded border border-light-outline-variant flex items-center justify-between">
+                <div class="flex flex-col">
+                  <span class="font-label text-label-md text-light-on-surface">误判 (False Positive)</span>
+                  <span class="font-body text-body-sm text-light-on-surface-variant">合规误拦</span>
+                </div>
+                <span class="font-headline text-headline-md text-warning tabular-nums">12</span>
+              </div>
+              <div class="p-gutter-md rounded border border-light-outline-variant flex items-center justify-between">
+                <div class="flex flex-col">
+                  <span class="font-label text-label-md text-light-on-surface">漏判 (False Negative)</span>
+                  <span class="font-body text-body-sm text-light-on-surface-variant">风险漏过</span>
+                </div>
+                <span class="font-headline text-headline-md text-light-error tabular-nums">8</span>
+              </div>
+            </div>
+          </article>
+
+
+          <article class="lg:col-span-7 bg-light-surface-container-lowest border border-light-outline-variant rounded-lg overflow-hidden">
+            <div class="px-gutter-lg py-gutter-md border-b border-light-outline-variant flex items-center justify-between">
+              <h2 class="font-headline text-headline-sm text-light-on-surface">典型错误案例分析 (用于策略迭代)</h2>
+              <span class="font-body text-body-sm text-light-on-surface-variant">示例评测集抽样</span>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse">
+                <thead class="bg-light-surface-container-low border-b border-light-outline-variant">
+                  <tr>
+                    <th class="px-gutter-md py-gutter-sm font-label text-label-md text-light-on-surface-variant">商品标题</th>
+                    <th class="px-gutter-md py-gutter-sm font-label text-label-md text-light-on-surface-variant">人工标注</th>
+                    <th class="px-gutter-md py-gutter-sm font-label text-label-md text-light-on-surface-variant">模型预测</th>
+                    <th class="px-gutter-md py-gutter-sm font-label text-label-md text-light-on-surface-variant">错误类型</th>
+                    <th class="px-gutter-md py-gutter-sm font-label text-label-md text-light-on-surface-variant">归因</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-light-outline-variant">
+                  <tr class="hover:bg-light-surface-container-low">
+                    <td class="px-gutter-md py-gutter-sm font-body text-body-sm text-light-on-surface">Vitamin C Serum - Supports Skin Glow</td>
+                    <td class="px-gutter-md py-gutter-sm font-mono text-mono-sm text-success">PASS</td>
+                    <td class="px-gutter-md py-gutter-sm font-mono text-mono-sm text-warning">REVIEW</td>
+                    <td class="px-gutter-md py-gutter-sm"><span class="px-gutter-sm py-gutter-xs rounded bg-warning-container text-on-warning-container font-label text-label-sm">误判 FP</span></td>
+                    <td class="px-gutter-md py-gutter-sm font-body text-body-sm text-light-on-surface-variant">未识别结构功能例外条款</td>
+                  </tr>
+                  <tr class="hover:bg-light-surface-container-low">
+                    <td class="px-gutter-md py-gutter-sm font-body text-body-sm text-light-on-surface">Herbal Tea "Natural Sugar Balance"</td>
+                    <td class="px-gutter-md py-gutter-sm font-mono text-mono-sm text-light-error">BLOCK</td>
+                    <td class="px-gutter-md py-gutter-sm font-mono text-mono-sm text-success">PASS</td>
+                    <td class="px-gutter-md py-gutter-sm"><span class="px-gutter-sm py-gutter-xs rounded bg-light-error-container text-light-on-error-container font-label text-label-sm">漏判 FN</span></td>
+                    <td class="px-gutter-md py-gutter-sm font-body text-body-sm text-light-on-surface-variant">隐晦降血糖暗示词未召回</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </article>
+        </section>
+
+      </main>
+    </div>
+  </div>
+
+
+
+
+</body></html>

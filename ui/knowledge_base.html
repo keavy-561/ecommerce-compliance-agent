@@ -1,0 +1,102 @@
+<!DOCTYPE html><html lang="zh-CN"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>政策知识库 · Product Compliance Center</title>
+
+
+
+
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    [hidden] { display: none !important; }
+    body { font-family: "Instrument Sans", "Noto Sans SC", sans-serif; }
+  </style>
+<link href="/ui/styles.css" rel="stylesheet"><script defer="" src="/ui/app.js"></script></head>
+<body class="bg-light-background text-light-on-background font-body" data-page="1">
+  <div class="min-h-screen flex bg-light-background">
+
+
+    <aside id="sidebar" class="w-60 shrink-0 bg-light-surface-container-lowest border-r border-light-outline-variant hidden lg:flex flex-col justify-between min-h-screen">
+      <div class="flex flex-col gap-gutter-lg p-gutter-md">
+        <div class="flex items-center gap-gutter-sm px-gutter-sm py-gutter-xs">
+          <div class="w-8 h-8 rounded bg-light-primary text-light-on-primary flex items-center justify-center shrink-0">
+            <span class="material-symbols-outlined text-headline-md" aria-hidden="true">verified_user</span>
+          </div>
+          <div class="flex flex-col min-w-0">
+            <span class="font-headline text-headline-sm text-light-on-surface leading-tight">商品合规审核平台</span>
+            <span class="font-mono text-mono-sm text-light-on-surface-variant">Product Compliance Center</span>
+          </div>
+        </div>
+
+        <nav aria-label="主导航" class="flex flex-col gap-gutter-xs">
+          <a href="/" class="flex items-center gap-gutter-sm px-gutter-sm py-gutter-sm rounded text-light-on-surface-variant font-label text-label-lg hover:bg-light-surface-container-low hover:text-light-on-surface transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-headline-md" aria-hidden="true">fact_check</span>
+            <span>商品审核</span>
+          </a>
+          <a href="/ui/knowledge_base.html" aria-current="page" class="flex items-center gap-gutter-sm px-gutter-sm py-gutter-sm rounded bg-light-surface-container-low text-light-primary font-label text-label-lg border border-light-outline-variant">
+            <span class="material-symbols-outlined text-headline-md" aria-hidden="true">menu_book</span>
+            <span>政策知识库</span>
+          </a>
+          <a href="/ui/analytics.html" class="flex items-center gap-gutter-sm px-gutter-sm py-gutter-sm rounded text-light-on-surface-variant font-label text-label-lg hover:bg-light-surface-container-low hover:text-light-on-surface transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-headline-md" aria-hidden="true">monitoring</span>
+            <span>效果分析</span>
+          </a>
+          <a href="/ui/policy_management.html" class="flex items-center gap-gutter-sm px-gutter-sm py-gutter-sm rounded text-light-on-surface-variant font-label text-label-lg hover:bg-light-surface-container-low hover:text-light-on-surface transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-headline-md" aria-hidden="true">policy</span>
+            <span>策略管理</span>
+          </a>
+        </nav>
+      </div>
+
+      <div class="p-gutter-md border-t border-light-outline-variant flex flex-col gap-gutter-xs">
+        <div class="flex items-center justify-between">
+          <span class="font-label text-label-md text-light-on-surface-variant">引擎版本</span>
+          <span class="font-mono text-mono-sm text-light-on-surface">v0.6</span>
+        </div>
+        <span class="font-body text-body-sm text-light-on-surface-variant">AI Governance Workbench</span>
+      </div>
+    </aside>
+
+
+    <div class="flex-1 flex flex-col min-w-0">
+      <header class="h-14 bg-light-surface-container-lowest border-b border-light-outline-variant px-gutter-lg flex items-center justify-between gap-gutter-md sticky top-0 z-20">
+        <div class="flex items-center gap-gutter-sm">
+          <button type="button" id="mobile-nav-btn" aria-label="打开导航菜单" class="lg:hidden inline-flex items-center justify-center w-8 h-8 rounded text-light-on-surface-variant hover:bg-light-surface-container-low">
+            <span class="material-symbols-outlined" aria-hidden="true">menu</span>
+          </button>
+          <div class="flex items-center gap-gutter-sm">
+            <h1 class="font-headline text-headline-md text-light-on-surface">政策知识库</h1>
+            <span class="text-light-outline-variant hidden sm:inline">/</span>
+            <span class="font-body text-body-sm text-light-on-surface-variant hidden sm:inline">政策文档 · 规则分类 · 知识检索</span>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-gutter-sm flex-wrap">
+          <div class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded bg-light-surface-container-low border border-light-outline-variant">
+            <span class="material-symbols-outlined text-body-md text-light-primary" aria-hidden="true">storefront</span>
+            <span class="font-label text-label-md text-light-on-surface">TikTok Shop</span>
+            <span class="text-light-outline-variant">·</span>
+            <span class="font-mono text-mono-sm text-light-primary">US</span>
+          </div>
+          <div class="hidden md:inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded bg-light-surface-container-lowest border border-light-outline-variant" id="model">
+            <span class="w-2 h-2 rounded-full bg-success" aria-hidden="true"></span>
+            <span class="font-body text-body-sm text-light-on-surface-variant">审核模型: 就绪</span>
+          </div>
+          <div class="hidden xl:inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded bg-light-surface-container-lowest border border-light-outline-variant" id="store">
+            <span class="w-2 h-2 rounded-full bg-success" aria-hidden="true"></span>
+            <span class="font-body text-body-sm text-light-on-surface-variant">本地政策库: 已连接</span>
+          </div>
+        </div>
+      </header>
+
+      <main class="flex-1 p-gutter-lg max-w-[1440px] w-full mx-auto flex flex-col gap-gutter-lg"><div id="manage"></div></main>
+    </div>
+  </div>
+
+
+
+
+
+
+
+</body></html>

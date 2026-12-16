@@ -90,10 +90,28 @@ module.exports=review
 if(require.main===module)http.createServer(async(req,res)=>{
  try{
  if(req.headers.host!=='127.0.0.1:8731')throw Error()
+ if(req.method==='GET'&&req.url==='/policies'){
+  res.setHeader('Content-Type','application/json;charset=utf-8')
+  return res.end(JSON.stringify([...rules,...mocks].map(({terms,...r})=>r)))
+ }
+ if(req.method==='GET'&&/^\/ui\/[a-z0-9_-]+\.(html|css|js|woff2)$/.test(req.url)){
+  const mime={html:'text/html',css:'text/css',js:'application/javascript',woff2:'font/woff2'}
+  res.setHeader('Content-Type',mime[req.url.split('.').pop()])
+  return res.end(fs.readFileSync(path.join(__dirname,req.url)))
+ }
  if(req.url==='/status')return res.end(JSON.stringify({dify:cloud.state,configured:!!key,model,host:new URL(endpoint).hostname}))
  if(req.url==='/'&&req.method==='GET'){res.setHeader('Content-Type','text/html;charset=utf-8');return res.end(fs.readFileSync(path.join(__dirname,'index.html')))}
- if(req.url!=='/review'||req.method!=='POST'||req.headers['content-type']!=='application/json')throw Error()
+ if(!['/review','/retrieve'].includes(req.url)||req.method!=='POST'||req.headers['content-type']!=='application/json')throw Error()
  let body='';req.setEncoding('utf8');for await(const chunk of req){body+=chunk;if(body.length>30000)throw Error()}
+ if(req.url==='/retrieve'){
+  const q=JSON.parse(body).query?.trim()
+  if(!q||q.length>500)throw Error()
+  const local=cloud.state==='未配置'
+  try{
+   const hits=local?rules.filter(r=>new RegExp(r.terms,'i').test(q)||r.policy.includes(q)):await cloud.retrieve(q,q)
+   return res.end(JSON.stringify({source:local?'本地政策':'Dify Cloud',hits:hits.map(({terms,...r})=>r)}))
+  }catch(e){res.writeHead(502);return res.end(JSON.stringify({error:failure(e)}))}
+ }
  const data=JSON.parse(body),input=typeof data.input==='string'?data.input:data
  res.setHeader('Content-Type','application/json');res.end(JSON.stringify(await review(input)))
  }catch{res.writeHead(400);res.end()}
