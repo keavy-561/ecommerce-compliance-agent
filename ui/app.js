@@ -21,10 +21,10 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape')document.body.classL
 async function init(){
  const s=await api('/status')
  for(const el of all('aside span'))if(el.textContent.trim()==='v0.6')el.textContent='v0.7'
- if($('#model'))$('#model').textContent='模型 · '+(s.configured?'已配置':'未配置')
+ if($('#model'))$('#model').textContent=s.workflow?'Workflow · 已配置':'模型 · '+(s.configured?'已配置':'未配置')
  if($('#store'))$('#store').textContent='Dify · '+s.dify
  if(page===0){
- $('#notice').textContent=(s.configured?s.model+' · 每件最多两次模型调用，可能计费':'未配置模型 · 仅初筛')+' / Dify '+s.dify+'。文本按配置发送至云端，审核记录保存至本机 SQLite。'
+ $('#notice').textContent=s.workflow?'Dify Workflow · 模拟测试走本地编排。文本发送至云端，可能计费。':(s.configured?s.model+' · 每件最多两次模型调用，可能计费':'未配置模型 · 仅初筛')+' / Dify '+s.dify+'。文本按配置发送至云端，审核记录保存至本机 SQLite。'
  reviewPage()
  }else if(page===2)await dashboard()
  else manage(await api('/policies'),s)
@@ -54,7 +54,7 @@ function reviewPage(){
   }).join('')||'<p>未召回可用政策</p>')+'</article><article class="box"><h3>判断理由</h3><p>'+esc(r.reason)+'</p><h4>处理建议与人工复核分流</h4><p>'+esc(r.recommendation)+'</p><details><summary>完整审核 JSON</summary><pre>'+esc(JSON.stringify(r,null,2))+'</pre></details></article>'
   const trace=document.createElement('article')
   trace.className='box'
-  trace.innerHTML='<small>任务 ID · '+esc(r.task_id)+'<br>规则版本 · '+esc(r.policy_version)+' · 检索 '+r.retrieval_ms+' ms</small>'+r.errors.map(e=>'<p class="err">'+esc(e.stage+' · '+e.kind+' · '+e.code)+'</p>').join('')
+  trace.innerHTML='<small>任务 ID · '+esc(r.task_id)+'<br>规则版本 · '+esc(r.policy_version)+(r.workflow_ms!=null?' · Workflow '+r.workflow_ms:' · 检索 '+r.retrieval_ms)+' ms</small>'+r.errors.map(e=>'<p class="err">'+esc(e.stage+' · '+e.kind+' · '+e.code)+'</p>').join('')
   $('#state-report').prepend(trace)
   feedbackPanel(r)
  }
@@ -176,8 +176,41 @@ async function dashboard(){
  $('#refresh').onclick=()=>location.reload()
  $('#distribution').innerHTML=distribution('风险类别 · 按任务去重',a.categories)+distribution('市场风险分布',a.markets)+distribution('政策召回 · 含待核实候选',a.policies)
  const m=run?.result
- $('#evaluation').innerHTML='<h2>离线模型评估</h2>'+(m?'<p>'+esc(run.dataset)+' · '+esc(m.size)+' 条人工标注样本</p>'+['precision','recall','accuracy','false_positive','false_negative'].map(k=>'<span class="tag">'+k+' · '+esc(m[k]??'—')+'</span>').join(''):'<p>暂无人工标注评测集。Precision、Recall、Accuracy、FP 和 FN 暂不计算。</p>')
- $('#cases').innerHTML='<h2>离线错误案例</h2>'+(m?.cases?.length?m.cases.map(c=>'<pre>'+esc(JSON.stringify(c,null,2))+'</pre>').join(''):'<p>暂无评测案例。日常审核和人工反馈不计入离线评测。</p>')
+ const fmt=x=>Number.isFinite(x)?(x*100).toFixed(1)+'%':'—'
+ const metrics={precision:'Precision',recall:'Recall',accuracy:'Accuracy',f1:'F1',fpr:'误报率',fnr:'漏报率',exact:'三分类一致率'}
+ const template={dataset:'',model:'',policy_version:'',samples:[{id:'001',title:'',category:'',description:'',expected:'',predicted:''}]}
+ const box=$('#evaluation')
+ box.innerHTML='<div class="bar"><h2>离线评测 · 导入已标注预测</h2><button id="template" class="outline">下载 JSON 模板</button></div>'+
+ '<p>填写数据集、模型、策略版本及独立人工标签 expected 和模型预测 predicted。标签为 PASS、REVIEW、BLOCK。默认仅在本机计算。</p>'+
+ '<p class="muted">风险筛查以 REVIEW 和 BLOCK 为阳性，PASS 为阴性。三分类一致率要求结论完全一致。分母为零显示 —。排除接口失败样本后再导入。</p>'+
+ '<form id="evaluate"><input type="file" accept=".json" required><p><label><input type="checkbox" required> 已独立人工标注，导入预测时已核实版本一致</label></p><p><label><input type="checkbox" id="predict"> 用当前 Agent 重新预测（最多 50 条，发送商品文本至云端，可能计费）</label></p><button class="primary">计算并保存</button><p role="status"></p></form>'+
+ (m?'<h4>'+esc(run.dataset)+' · '+esc(m.model)+' / '+esc(m.policy_version)+' · '+m.size+' 条</h4><p>'+['tp','fp','tn','fn'].map(k=>k.toUpperCase()+' '+(m[k]??'—')).join('　')+'</p>'+Object.entries(metrics).map(([k,v])=>'<span class="tag">'+v+' '+fmt(m[k])+'</span>').join('')+'<h4>同一标注集版本对比</h4><div id="compare"></div>':'<p>暂无人工标注评测集，尚未计算指标。</p>')
+ $('#template').onclick=()=>download(template,'evaluation-template')
+ $('#evaluate').onsubmit=async e=>{
+  e.preventDefault()
+  const file=$('#evaluate input').files[0],btn=$('#evaluate button'),note=$('#evaluate p[role=status]')
+  btn.disabled=true
+  try{
+   if(file.size>2000000)throw Error('文件上限 2 MB')
+   const payload=JSON.parse((await file.text()).replace(/^\uFEFF/,''))
+   if($('#predict').checked){
+    if(!payload.dataset?.trim()||!Array.isArray(payload.samples)||!payload.samples.length||payload.samples.length>50||new Set(payload.samples.map(x=>x.id?.trim())).size!==payload.samples.length||payload.samples.some(x=>!x.id?.trim()||!x.title?.trim()||!['PASS','REVIEW','BLOCK'].includes(x.expected)))throw Error('请检查数据集、ID、标题或人工标签，最多 50 条')
+    for(const [i,x] of payload.samples.entries()){
+     note.textContent='正在预测 '+(i+1)+' / '+payload.samples.length+'。异常时整轮不计分。'
+     const r=await api('/evaluation/predict',{title:x.title,category:x.category,description:x.description})
+     if(i&&(payload.model!==r.model||payload.policy_version!==r.policy_version))throw Error('版本变化，请重新评测')
+     payload.model=r.model;payload.policy_version=r.policy_version;x.predicted=r.predicted
+    }
+   }
+   await api('/evaluation',{...payload,human_labeled:true})
+   await dashboard()
+  }catch(err){btn.disabled=false;note.textContent=err.message.includes('422')?'检查模型、版本、唯一 ID、标题及标签，最多 2000 条。':err.message}
+ }
+ if(m){
+  const runs=await api('/evaluation/runs')
+  $('#compare').innerHTML=runs.filter(v=>v.fingerprint&&v.fingerprint===m.fingerprint).map(v=>'<p>'+esc(v.model)+' / '+esc(v.policy_version)+' · '+new Date(v.created_at).toLocaleString()+' · F1 '+fmt(v.f1)+' · Accuracy '+fmt(v.accuracy)+' · 三分类 '+fmt(v.exact)+'</p>').join('')||'暂无可比较版本'
+ }
+ $('#cases').innerHTML='<h2>离线错误案例</h2>'+(m?.cases?.length?m.cases.map(c=>'<details><summary>'+esc(c.type+' · '+c.title)+'</summary><p>'+esc(c.description)+'</p><p>人工 '+esc(c.expected)+' / 预测 '+esc(c.predicted)+'</p></details>').join(''):'<p>暂无评测错误案例。日常审核和人工反馈不计入离线评测。</p>')
 }
 async function loadHistory(offset=0){
  const el=$('#history')

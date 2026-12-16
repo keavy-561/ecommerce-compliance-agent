@@ -3,3 +3,8 @@
 .env.*
 node_modules/
 reviews*.json
+*.sqlite*
+*.db
+*.db-*
+*.log
+evaluation-results/

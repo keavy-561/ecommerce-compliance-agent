@@ -1,28 +1,21 @@
-# 商品合规审核台 US 0.6
+# 商品合规审核台 · v0.7
 
-使用 Node.js 24。双击 start.cmd 或在本目录运行 node server.js，访问 http://127.0.0.1:8731 。关闭终端停止服务。默认四字段输入，展开批量模式后每行一件商品，共用市场和类别，可导出本次审核记录，服务不保存历史。
+在 Windows 上用 Node.js 24 或更新版本。将 config.example 复制为 .env，填入本机密钥。已有 .env 的用户只需追加缺少的字段。双击 start.cmd 或运行 node server.js，访问 http://127.0.0.1:8731/ 。仅供本机使用，不要公开转发端口。
 
-把 config.example 复制为 .env，在 LLM_API_KEY= 后填入自己的密钥，保存并重启。默认 DeepSeek，也可一起替换为其他服务商的密钥、模型名及完整 HTTPS Chat Completions 地址，需支持 JSON Object 输出。请勿分享 .env 或将其打包。
+## 审核路径
 
-启用后商品原文会发送至所选服务商，命中时还会发送原始字段与召回规则。每件调用一至两次，按服务商计费。未配置时仅词典初筛。页面显示配置状态，实际成功与否以每条结果为准。
+- 默认由 Node 调度两次云端模型调用，中间经过 Dify 知识库检索。LLM_API_KEY 未配置时使用本地词典初筛并转人工。DIFY_DATASET_ID 和 DIFY_API_KEY 同时为空则只检索本地政策。
+- 设置 DIFY_WORKFLOW_KEY 后，正式审核交给已发布的 Dify Workflow，仍需知识库凭据以校验原文。异常转 REVIEW，不静默重试其他模型。POC 勾选时使用 Node 调度与本地模拟规则。参见 [导入模板与接口约定](dify/README.md)。
+- 模型只给建议。服务端检查政策编号、政策正文、商品证据、例外状态和决策。仅 RS-02 支持满足条件时建议拦截。仅处理美国站文本，图片仅本地预览。检索查询和审核文本依配置发往云端，调用可能计费。
+- 工作台支持单条、批量、导出与人工反馈。审核结果写入 SQLite，默认位于项目上级 compliance-data/reviews.sqlite，可用 DB_PATH 指定路径。保护数据库和导出的原文。反馈保留历史，页面显示最近一次。策略草稿仅限当前浏览器会话，尚未发布或同步。
+- 正式规则在 dify/policies，模拟规则在 dify/mock。旧版 rules.json、mock.json 和 Dify-TXT 仅为快照。规则变更后同步更新云端文档和工作流的规则匹配节点，并重启本机服务。
 
-模型提取原文与主题 → 检索 dify/policies 下的 Markdown 规则 → 将命中规则和商品提交模型分析 → 人工复核。这里采用词典和主题检索，未用向量库。页面显示每件商品实际模式。模型超时或格式错误会降级。无模型时仅展示规则指引。
+## 离线评测
 
-规则为 2026-12-13 整理的中文摘要。guidance 是建议的内部操作，exception 包含不适用情形和证据边界，不全是官方豁免。变更时核对来源并更新 server.js 版本。按 topic 匹配主题。只处理文本，不验证文件、图片、店铺资质或授权。否定句可能误报，未收录品牌和隐晦表述可能漏报。无自动上架或拒绝操作。导出文件含输入原文，请妥善保管。
+在效果分析页下载 JSON 模板。为独立测试集填写 dataset、model、policy_version，以及 samples 数组中的唯一字符串 id、title、category、description、人工 expected、预测 predicted。三种标签为 PASS、REVIEW、BLOCK。导入前由操作者确认标注来源，系统不会自动把人工反馈作为标准答案。默认只评分已生成预测（最多 2000 条、2 MB）。可主动选择当前 Agent 重跑，最多 50 条，不发送人工答案，覆盖预测及版本字段。异常中止不保存不完整分数，已调用部分可能计费。
 
-见 [Dify 配置](dify/README.md)。载入示例将勾选 POC 模式。未配置 API 时不生成模型宣称，查询词仅由词典拼接。
+POST /evaluation 接收上述对象及 human_labeled=true。GET /evaluation 返回最新一轮，GET /evaluation/runs 返回最近 100 轮摘要。仅相同样本、内容及标签指纹可直接比较。二分类以 REVIEW 或 BLOCK 为需关注，另报三分类完全一致率。人工标注集由使用者提供。离线运行不进入业务审核统计。
 
+## 验证
 
-本机工作台通过 search_query、候选主题和原文词典联合召回，最多 5 条。仅发送召回结果与原始字段给判断模型。未配置 Dify 时使用本地检索。分流只给建议，BLOCK 仅开放给证据明确的 RS-02，模拟命中、缺少模型或检索为空一律 REVIEW。policy_id 等汇总字段只列通过校验的模型分析，hits 是待核查的候选政策。运行 node test.js 测试模拟分支，不产生 API 费用。
-
-工作台启动时读取 dify/ 内的两组 Prompt 和 Schema、政策及模拟文件。修改后重启生效。dify/aliases.json 保存可选的中英文正则别名，规则正文仅以 Markdown 为准。保留规则文件名、编号、来源、五个加粗字段和末尾检索词格式。检索词首项是主题。判断模型须逐字引用 Policy，引用不匹配转人工。
-旧版 rules.json 和 mock.json 仅为历史快照，运行时不再读取。
-
-
-## Dify Cloud
-将 dify/policies 下四个 Markdown 文件上传到同一个美国站知识库，一条规则保持为完整分段。不要混入 mock。请求使用混合检索，Top K 为 3，关闭重排。按文档 ID 取回完整分段后核对规则。将知识库 ID 填入 .env 的 DIFY_DATASET_ID，将知识库 API 密钥填入 DIFY_API_KEY。双击 check-dify.cmd 测试固定查询，预期包含 RS-01。关闭旧服务，重新启动 start.cmd。
-
-两项都留空时使用本地检索。配置后由 Dify 检索 search_query，无模型时发送商品标题、描述和类别，请先去除敏感信息。模拟规则只在本地测试模式追加。云端返回的编号和五段正文需与本地审核版本匹配，判断模型使用匹配后的本地结构化内容。云端失败不会回退为本地通过。修改规则后同步更新云端与本地。运行 node cloud-test.js 可离线测试。
-
-## Stitch 工作台
-通过 start.cmd 启动，打开 http://127.0.0.1:8731/ 。样式、图标和西文字体位于 ui 目录，无需 npm 安装。商品审核仅支持美国站文本。图片仅供本地预览。批量支持按行输入标题、JSON 数组或带 title,category,description 表头的 CSV。批量标签使用常规政策，单条页的快速批量沿用该页模拟开关。审核记录含商品原文，保存在当前标签页的 sessionStorage，刷新后最多保留最近 100 条。策略草稿仅当前标签页可见，未发布。效果分析的历史趋势、准确率和错误案例来自设计稿示例，只有顶部会话计数使用当前记录。
+运行 node test.js、node cloud-test.js、node p0-test.js 做本地模拟测试，不读取 .env。运行 node --env-file=.env dify-cloud.js --compare 比较四条查询在 Top K 3/5 和重排开关下的表现，需联网及对应模型权限。DIFY_TOP_K 取 1–10，默认 3。DIFY_RERANK=true 启用通义 qwen3-rerank，默认关闭。分段每页 100 条，最多 20 页，检查去重、文档归属、召回分段和五项正文。异常时转人工。

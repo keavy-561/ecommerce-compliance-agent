@@ -20,11 +20,23 @@ async function review(data){
  if(market!=='US'||![product_title,product_description,product_category].every(x=>typeof x==='string')||!product_title.trim())throw Error()
  const input=[product_title,product_description,product_category].filter(Boolean).join('\n')
  const library=item.poc===true?[...rules,...mocks]:rules
- const audit=startAudit(library,key?model:null)
+ const remoteFlow=cloud.workflow&&!item.poc
+ const audit=startAudit(library,remoteFlow?'Dify Workflow':key?model:null)
+ let flow
+ if(remoteFlow){
+  const start=Date.now()
+  try{
+   flow=await cloud.run({product_title,product_description,product_category,market},input,audit.task_id)
+   audit.workflow_run_id=flow.run_id
+  }catch(e){
+   audit.errors.push({...auditError('workflow',e),kind:'WORKFLOW'})
+  }
+  audit.workflow_ms=Date.now()-start
+ }
  let stage='extract'
  let facts={}, mode=key?'云端 API · '+model:'未配置 API Key · 仅词典初筛',  extracted=false
- if(key)try{
- const obj=await generate(extract.prompt,{product_title,product_description,product_category,market})
+ if(remoteFlow?flow:key)try{
+ const obj=remoteFlow?flow.facts:await generate(extract.prompt,{product_title,product_description,product_category,market})
  stage='extract_schema'
  extract.check(obj)
  const grounded=x=>typeof x==='string'&&x.trim()&&input.includes(x)
@@ -50,7 +62,12 @@ async function review(data){
  hits=hits.sort((a,b)=>score(b)-score(a)).slice(0,5)
  const searchStart=Date.now()
  let retrieval='本地政策',problem=''
- if(cloud.state!=='未配置'){
+ if(remoteFlow){
+  hits=flow?.hits||[]
+  retrieval='Dify Workflow · '+hits.length+' 条'
+  mode='云端编排'
+  if(!flow||!extracted)problem='工作流或提取结果校验失败'
+ }else if(cloud.state!=='未配置'){
   const mocksOnly=hits.filter(h=>h.mock)
   hits=[]
   try{
@@ -64,14 +81,14 @@ async function review(data){
    problem=['配置不完整','政策版本或分段不匹配','响应格式错误'].includes(e.message)?e.message:failure(e)
   }
  }
- audit.retrieval_ms=Date.now()-searchStart
+ audit.retrieval_ms=remoteFlow?null:Date.now()-searchStart
  mode+=' · '+retrieval
  const manual=reason=>({decision:'REVIEW',risk_level:'UNKNOWN',reason,recommendation:'提交人工复核，核对原文、适用政策和证明材料。',findings:[]})
  let result=manual(problem?retrieval + " · "+problem:!hits.length?'未检索到相关政策，无法判断。':'仅有词典线索，未完成模型判断。')
  if(hits.length&&extracted)try{
  stage="judge"
  const context=hits.map(({terms,...rule})=>rule)
- const out=await generate(judge.prompt,{product_title,product_description,market,product_category,context})
+ const out=remoteFlow?flow.judgement:await generate(judge.prompt,{product_title,product_description,market,product_category,context})
  stage="judge_schema"
  judge.check(out)
  stage="evidence"
@@ -111,6 +128,7 @@ if(require.main===module)http.createServer(async(req,res)=>{
   }
   if(req.url==='/analytics')return send(storage.analytics())
   if(req.url==='/evaluation')return send(storage.evaluation())
+  if(req.url==='/evaluation/runs')return send(storage.comparisons())
  }
  if(req.method==='GET'&&req.url==='/policies'){
   res.setHeader('Content-Type','application/json;charset=utf-8')
@@ -121,10 +139,31 @@ if(require.main===module)http.createServer(async(req,res)=>{
   res.setHeader('Content-Type',mime[req.url.split('.').pop()])
   return res.end(fs.readFileSync(path.join(__dirname,req.url)))
  }
- if(req.url==='/status')return res.end(JSON.stringify({dify:cloud.state,configured:!!key,model,host:new URL(endpoint).hostname}))
+ if(req.url==='/status')return res.end(JSON.stringify({dify:cloud.state,workflow:cloud.workflow,configured:!!key,model,host:new URL(endpoint).hostname}))
  if(req.url==='/'&&req.method==='GET'){res.setHeader('Content-Type','text/html;charset=utf-8');return res.end(fs.readFileSync(path.join(__dirname,'index.html')))}
- if(!['/review','/retrieve','/feedback'].includes(req.url)||req.method!=='POST'||req.headers['content-type']!=='application/json')throw Error()
- let body='';req.setEncoding('utf8');for await(const chunk of req){body+=chunk;if(body.length>30000)throw Error()}
+ if(!['/review','/retrieve','/feedback','/evaluation','/evaluation/predict'].includes(req.url)){res.statusCode=404;return send({error:'接口不存在'})}
+ if(req.method!=='POST'||req.headers['content-type']?.split(';')[0]!=='application/json')throw Error()
+ const limit=req.url==='/evaluation'?2000000:30000
+ let body='';req.setEncoding('utf8');for await(const chunk of req){body+=chunk;if(body.length>limit)throw Error()}
+ if(req.url==='/evaluation/predict'){
+  const {title,category='',description=''}=JSON.parse(body)
+  if(![title,description,category].every(x=>typeof x==='string')||!title.trim()){res.statusCode=422;return send({error:'商品字段不完整'})}
+  if(!key&&!cloud.workflow){res.statusCode=422;return send({error:'未配置模型'})}
+  const r=await review({product_title:title,product_description:description,product_category:category,market:'US'})
+  if(r.errors.length){
+   res.statusCode=r.errors.some(e=>e.code==='TIMEOUT')?504:502
+   return send({error:'评测调用失败',errors:r.errors})
+  }
+  return send({predicted:r.decision,model:r.model,policy_version:r.policy_version})
+ }
+ if(req.url==='/evaluation'){
+  const payload=JSON.parse(body)
+  try{return send(storage.evaluate(payload))}
+  catch(e){
+   if(!['invalid dataset','invalid sample'].includes(e.message))throw e
+   res.statusCode=422;return send({error:'核对人工标注声明、版本、样本 ID 和标签格式'})
+  }
+ }
  if(req.url==='/feedback')return send(storage.feedback(JSON.parse(body)))
  if(req.url==='/retrieve'){
   const q=JSON.parse(body).query?.trim()
@@ -133,11 +172,11 @@ if(require.main===module)http.createServer(async(req,res)=>{
   try{
    const hits=local?rules.filter(r=>new RegExp(r.terms,'i').test(q)||r.policy.includes(q)):await cloud.retrieve(q,q)
    return res.end(JSON.stringify({source:local?'本地政策':'Dify Cloud',hits:hits.map(({terms,...r})=>r)}))
-  }catch(e){res.writeHead(502);return res.end(JSON.stringify({error:failure(e)}))}
+  }catch(e){res.writeHead(e.name==="TimeoutError"?504:502);return res.end(JSON.stringify({error:failure(e)}))}
  }
  const data=JSON.parse(body),input=typeof data.input==='string'?data.input:data
  const result=await review(input)
  try{return send(storage.save(result))}catch{res.writeHead(500);res.end()}
- }catch{res.writeHead(400);res.end()}
+ }catch(e){res.writeHead(e.code?.startsWith("ERR_SQLITE")?500:400);res.end()}
 }).listen(8731,'127.0.0.1',()=>console.log('http://127.0.0.1:8731'))
 if(require.main===module && process.argv.includes('--open'))setTimeout(()=>require('node:child_process').execFile('explorer.exe',['http://127.0.0.1:8731']),500)

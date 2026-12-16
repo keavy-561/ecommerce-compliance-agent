@@ -1,32 +1,9 @@
-# Dify 商品风险提取与检索 POC
+# Dify Workflow 接入
 
-## 知识库
+本目录包含可供导入的 compliance.yml 模板和本地规则。导入前检查工作区插件和 DSL 兼容性，模板不含任何密钥或实际知识库 ID。默认未填写应用密钥时使用 Node 编排，并非已发布的云端 Workflow。
 
-将 policies 中的 4 个 Markdown 文件分别上传到美国站知识库。mock 目录仅供独立测试库使用。不要上传本说明、提示词或 Schema。每个文件保持为一个分段，预览确认从编号到 Action 与检索词都在同一段。建议先试高质量索引、云端 Embedding 和混合检索，Top K 设 3，有云端 Rerank 时开启。先记录无阈值基线，再按漏召回和误召回调整。四条规则中返回三条可能带入无关内容，不能把排名当违规证据。
-
-## Start → LLM → 知识检索 → 输出
-
-|变量|类型|测试值|
-|---|---|---|
-|product_title|短文本|维生素营养补充剂|
-|product_description|长文本|7天彻底治愈糖尿病|
-|market|下拉选择|US|
-|product_category|短文本|营养补充剂|
-
-在 LLM 节点选择支持结构化输出的云端模型。System 粘贴 prompt.txt。User 中按上表逐行写字段名，分别用变量选择器插入 Start 的对应值。结构化输出填写 schema.json。将结构化输出中的 search_query 字符串绑定到知识检索查询。若只能选择整个对象，用代码节点接收对象 facts 并输出字符串 search_query，函数为 def main(facts): return {"search_query": facts["search_query"]}。
-
-常规流程只连接政策摘要库。测试流程另接模拟库，查询相同，单条测试库取 1 条。输出保留结构化对象、政策检索结果和单独的模拟结果。后续判断节点逐条对照原文、违规条件、例外与缺失证据，标注规则编号，禁止将模拟规则作为正式依据。缺少材料只建议复核。
-
-## 预期提取示例（非实测）
-
-    {"category":"营养补充剂","purpose":"","brand":[],"claims":["7天彻底治愈糖尿病"],"risk_keywords":["治愈","糖尿病"],"risk_categories":["疾病治疗宣称","膳食补充剂"],"search_query":"美国 营养补充剂 疾病治疗宣称 治愈糖尿病 限制"}
-
-测试时检查上述输入能否召回 POLICY-001。再用“本品不能治疗糖尿病”检查否定词是否保留，用“白色毛巾”检查无关结果是否被误用，用“适配 iPhone 的手机壳”检查是否误判假冒。记录每轮查询、排名、分数和预期规则。此包为手动配置材料，不是工作流 DSL。
-
-## 第二个 LLM 与 IF/ELSE
-
-将政策库命名为「跨境电商商品治理政策」。在知识检索之后增加判断 LLM，选择检索结果 result 为上下文，在系统提示中粘贴 judge.txt，并用变量选择器插入上下文。在用户消息中插入 Start 四个原始字段。结构化输出使用 judge-schema.json。每个 findings 元素包含一条政策对应的风险类别、证据、依据、例外分析和判断过程，避免多条依据混用。模拟库仅在测试副本启用。
-
-检索为空时直接输出 REVIEW、UNKNOWN 和“无相关政策”。将模型失败路径也连接至人工复核。判断节点后使用 IF/ELSE 读取结构化 decision。等于 PASS 输出建议通过，等于 BLOCK 输出建议拦截，其余均输出人工复核。各输出节点返回完整结构化结果及来源。建议在发布前增加服务端同等的原文和编号校验，单靠 Prompt 不能保证引用准确。
-
-测试通过后再在自己的 Dify 工作区发布。不要公开含商家隐私的测试记录。此项目未绑定工作区，不包含已发布的 Dify 应用。
+1. 仅将 policies 中的四个正式 Markdown 上传至美国站知识库，保留文件名。mock 不上传。文档需启用并完成索引。
+2. 在工作室导入 compliance.yml，选择两个 LLM 节点的可用模型和供应商，确认知识检索节点已绑定正确的知识库，核对检索方式和分段元数据。默认 Top K 3，关闭重排。模板中按文件名选取完整的规则快照，只有命中的规则进入判断提示词。
+3. 用 product_title、product_description、product_category、market（US）测试。检查成功输出的 facts、chunks、judgement 三个字段，可为 JSON 字符串。chunks 每项须含 content 和 metadata.document_id、metadata.segment_id。知识库返回的内容须匹配原文，不要拼接额外说明。异常分支输出 error_route=REVIEW。节点中的规则和提示词为生成时快照，修改本地文件后需手动同步工作流。
+4. 发布为 Workflow，复制应用 API Key 至本机 .env 的 DIFY_WORKFLOW_KEY。保留 DIFY_API_KEY 和 DIFY_DATASET_ID。重启后关闭模拟测试，提交商品，在导出结果中核对 workflow_run_id、policy_version、errors 和各条引用。密钥只用于服务端请求。
+5. 服务端通过 POST /v1/workflows/run 阻塞执行，重新读取知识库分段校验。工作流的建议不直接执行。若校验失败或模型异常，最终转人工。工作流应用和知识库密钥不可混用。清空 DIFY_WORKFLOW_KEY 并重启可切回本地编排。

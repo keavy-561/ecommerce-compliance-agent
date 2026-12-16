@@ -39,3 +39,34 @@ function saveEvaluation(dataset,result){
  stmt('INSERT INTO evaluation_runs(dataset,created_at,result) VALUES(?,?,?)').run(dataset,new Date().toISOString(),JSON.stringify(result))
 }
 module.exports={save,history,feedback,analytics,evaluation,saveEvaluation}
+function evaluate(data){
+ const {dataset,model,policy_version,human_labeled,samples}=data||{}
+ const valid=s=>typeof s==='string'&&s.trim()&&s.length<=160
+ if(![dataset,model,policy_version].every(valid)||human_labeled!==true||!Array.isArray(samples)||samples.length<1||samples.length>2000)throw Error('invalid dataset')
+ const ids=new Set(),cases=[],truth=[]
+ let tp=0,tn=0,fp=0,fn=0,review=0,exact=0
+ for(const row of samples){
+  const {id,title,category='',description='',expected,predicted}=row||{}
+  if(!valid(id)||ids.has(id.trim())||typeof title!=='string'||!title.trim()||typeof category!=='string'||typeof description!=='string'||![expected,predicted].every(x=>['PASS','REVIEW','BLOCK'].includes(x)))throw Error('invalid sample')
+  ids.add(id.trim())
+  truth.push([id.trim(),title,category,description,expected])
+  if(predicted==='REVIEW')review++
+  if(expected===predicted)exact++
+  else cases.push({id,title,category,description,expected,predicted,type:expected==='PASS'?'FP':predicted==='PASS'?'FN':'风险分流不一致'})
+  if(expected==='PASS'){if(predicted==='PASS')tn++;else fp++}
+  else if(predicted==='PASS')fn++;else tp++
+ }
+ const size=samples.length,ratio=(a,b)=>b?a/b:null
+ const fingerprint=require('node:crypto').createHash('sha256').update(JSON.stringify(truth.sort((a,b)=>a[0]<b[0]?-1:1))).digest('hex')
+ const result={model,policy_version,human_labeled,size,fingerprint,tp,tn,fp,fn,review,
+  precision:ratio(tp,tp+fp),recall:ratio(tp,tp+fn),accuracy:(tp+tn)/size,f1:ratio(2*tp,2*tp+fp+fn),
+  fpr:ratio(fp,fp+tn),fnr:ratio(fn,fn+tp),exact:exact/size,cases,
+  samples:samples.map(({id,title,category,description,expected,predicted})=>({id,title,category,description,expected,predicted}))}
+ saveEvaluation(dataset,result)
+ return evaluation()
+}
+function comparisons(){
+ return stmt("SELECT id,dataset,created_at,json_remove(result,'$.samples','$.cases') AS metrics FROM evaluation_runs ORDER BY id DESC LIMIT 100").all().map(({metrics,...r})=>({...r,...JSON.parse(metrics)}))
+}
+module.exports.evaluate=evaluate
+module.exports.comparisons=comparisons

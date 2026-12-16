@@ -4,3 +4,7 @@ LLM_API_URL=https://api.deepseek.com/chat/completions
 
 DIFY_DATASET_ID=
 DIFY_API_KEY=
+# Published Workflow application key, separate from the dataset key. Leave blank for Node orchestration.
+DIFY_WORKFLOW_KEY=
+DIFY_TOP_K=3
+DIFY_RERANK=false

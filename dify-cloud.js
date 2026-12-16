@@ -1,35 +1,92 @@
 const {rules}=require('./workflow')
 const id=process.env.DIFY_DATASET_ID?.trim(),key=process.env.DIFY_API_KEY?.trim()
+const app=process.env.DIFY_WORKFLOW_KEY?.trim()
 const state=!id&&!key?'未配置':key&&/^[a-zA-Z0-9_-]+$/.test(id||'')?'已配置':'配置不完整'
 const normalize=s=>s.replace(/[\s*#]/g,'')
-async function retrieve(query,input){
- if(state!=='已配置')throw Error('配置不完整')
- const response=await fetch('https://api.dify.ai/v1/datasets/'+id+'/retrieve',{
-  method:'POST',redirect:'error',signal:AbortSignal.timeout(20000),
-  headers:{Authorization:'Bearer '+key,'Content-Type':'application/json'},
-  body:JSON.stringify({query,retrieval_model:{search_method:'hybrid_search',reranking_enable:false,top_k:3,score_threshold_enabled:false}})
+const invalid=()=>{throw Error('政策版本或分段不匹配')}
+const topK=Number(process.env.DIFY_TOP_K||3)
+const rerank=process.env.DIFY_RERANK==='true'
+async function request(path,token,body,timeout=20000){
+ const response=await fetch('https://api.dify.ai/v1/'+path,{
+  method:body?'POST':'GET',redirect:'error',signal:AbortSignal.timeout(timeout),
+  headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},
+  body:body?JSON.stringify(body):undefined
  })
  if(!response.ok)throw Error('HTTP '+response.status)
- const {records}=await response.json()
+ return response.json()
+}
+async function full(doc){
+ if(!/^[a-zA-Z0-9_-]+$/.test(doc))invalid()
+ const chunks=new Map()
+ let total
+ for(let n=1;n<=20;n++){
+  const p=await request('datasets/'+id+'/documents/'+doc+'/segments?limit=100&page='+n,key)
+  if(!Array.isArray(p.data)||p.page!=null&&Number(p.page)!==n)invalid()
+  if(total!=null&&p.total!==total)invalid()
+  total=p.total
+  const before=chunks.size
+  for(const s of p.data){
+   if(!s.id||typeof s.content!=='string'||s.document_id&&s.document_id!==doc)invalid()
+   if(chunks.has(s.id)&&chunks.get(s.id).content!==s.content)invalid()
+   chunks.set(s.id,s)
+  }
+  if(!p.has_more&&!(p.has_more==null&&total>chunks.size)){
+   if(total!=null&&Number(total)!==chunks.size)invalid()
+   return [...chunks.values()].filter(s=>s.enabled!==false).sort((a,b)=>a.position-b.position)
+  }
+  if(chunks.size===before)invalid()
+ }
+ throw Error('分段超过20页')
+}
+async function verify(records,input){
  if(!Array.isArray(records))throw Error('响应格式错误')
  const hits=new Map(),docs=new Map()
- async function full(doc){
-  if(!/^[a-zA-Z0-9_-]+$/.test(doc))throw Error('响应格式错误')
-  const url='https://api.dify.ai/v1/datasets/'+id+'/documents/'+doc+'/segments?limit=100'
-  const res=await fetch(url,{headers:{Authorization:'Bearer '+key},redirect:'error',signal:AbortSignal.timeout(15000)})
-  if(!res.ok)throw Error('HTTP '+res.status)
-  const page=await res.json()
-  if(page.has_more||!Array.isArray(page.data))throw Error('政策版本或分段不匹配')
-  return page.data.filter(s=>s.enabled!==false).map(s=>s.content).join('\n')
- }
- for(const {segment,score} of records.slice(0,5)){
-  if(segment.document_id&&!docs.has(segment.document_id))docs.set(segment.document_id,await full(segment.document_id))
-  const text=normalize(docs.get(segment.document_id)||segment.content)
+ for(const {segment,score} of records){
+  const doc=segment?.document_id
+  if(typeof segment?.content!=='string')invalid()
+  if(doc&&!docs.has(doc))docs.set(doc,await full(doc))
+  const chunks=docs.get(doc)||[segment]
+  if(!chunks.some(s=>(!segment.id||s.id===segment.id)&&normalize(s.content)===normalize(segment.content)))invalid()
+  const text=normalize(chunks.map(s=>s.content).join(''))
   const rule=rules.find(r=>text.includes(r.id+'|')&&['policy','guidance','violation','exception','action'].every(k=>text.includes(normalize(r[k]))))
-  if(!rule)throw Error('政策版本或分段不匹配')
-  if(!hits.has(rule.id))hits.set(rule.id,{...rule,evidence:[...new Set(input.match(new RegExp(rule.terms,'gi'))||[])],segment_id:segment.id,document_id:segment.document_id,score})
+  if(!rule)invalid()
+  if(!hits.has(rule.id))hits.set(rule.id,{...rule,evidence:[...new Set(input.match(new RegExp(rule.terms,'gi'))||[])],segment_id:segment.id,document_id:doc,score})
  }
  return [...hits.values()]
 }
-module.exports={state,retrieve}
-if(require.main===module)retrieve('美国 营养补充剂 类目准入','').then(h=>console.log('Dify 检索成功，匹配规则',h.map(r=>r.id))).catch(e=>{console.error('Dify 检索失败',e.message);process.exitCode=1})
+async function retrieve(query,input,k=topK,rank=rerank){
+ if(state!=='已配置'||!Number.isInteger(k)||k<1||k>10)throw Error('配置不完整')
+ const retrieval_model={search_method:'hybrid_search',reranking_enable:rank,top_k:k,score_threshold_enabled:false}
+ if(rank)Object.assign(retrieval_model,{reranking_mode:'reranking_model',reranking_model:{reranking_provider_name:'langgenius/tongyi/tongyi',reranking_model_name:'qwen3-rerank'}})
+ const {records}=await request('datasets/'+id+'/retrieve',key,{query,retrieval_model})
+ return verify(records?.slice(0,k),input)
+}
+const parse=x=>typeof x==='string'?JSON.parse(x):x
+async function run(inputs,input,task){
+ if(!app||state!=='已配置')throw Error('配置不完整')
+ const r=await request('workflows/run',app,{inputs,user:'compliance-'+task,response_mode:'blocking'},110000)
+ if(r.data?.status!=='succeeded')throw Error('Workflow 执行失败')
+ const o=r.data.outputs
+ if(o?.error_route==='REVIEW')throw Error('Workflow 异常分流')
+ const chunks=parse(o.chunks)
+ if(!Array.isArray(chunks)||chunks.length>10)invalid()
+ const records=chunks.map(c=>{
+  const m=c.metadata
+  if(!m?.document_id||!m.segment_id||m.dataset_id&&m.dataset_id!==id)invalid()
+  return {segment:{document_id:m.document_id,id:m.segment_id,content:c.content},score:m.score}
+ })
+ return {run_id:r.workflow_run_id,facts:parse(o.facts),judgement:parse(o.judgement),hits:await verify(records,input)}
+}
+module.exports={state,retrieve,workflow:!!app,run,topK,rerank}
+if(require.main===module)(async()=>{
+ const cases=[['广告功效 广告举证','AD-01'],['商标假冒 授权','IP-01'],['营养补充剂 类目准入','RS-01'],['电子烟 烟草 禁售','RS-02']]
+ if(!process.argv.includes('--compare'))return console.log('匹配政策',(await retrieve(cases[2][0],'')).map(h=>h.id))
+ for(const [k,rank] of [[3,false],[5,false],[3,true],[5,true]]){
+  let correct=0,extra=0,first=0,errors=0
+  for(const [q,want] of cases)try{
+   const got=(await retrieve(q,q,k,rank)).map(h=>h.id)
+   correct+=Number(got.includes(want));first+=Number(got[0]===want);extra+=got.filter(h=>h!==want).length
+  }catch(e){errors++;console.log(e.message)}
+  console.log({k,rank,correct,first,extra,errors})
+ }
+})().catch(e=>{console.error(e.message);process.exitCode=1})
