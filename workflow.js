@@ -1,0 +1,48 @@
+const fs=require('node:fs'),path=require('node:path')
+const root=path.join(__dirname,'dify')
+const read=name=>fs.readFileSync(path.join(root,name),'utf8').replace(/\r\n/g,'\n').trim()
+const aliases=JSON.parse(read('aliases.json'))
+const ids=new Set()
+function load(folder){
+ return fs.readdirSync(path.join(root,folder)).filter(n=>n.endsWith('.md')).sort().map(name=>{
+  const file=folder+'/'+name, text=read(file)
+  const [,id,domain]=text.match(/^# ([A-Z]+-\d+) \| (.+)$/m)||[]
+  const [,source,url]=text.match(/^美国 US · TikTok Shop · (.+?)(?: · (https:\/\/\S+))?$/m)||[]
+  const keywords=text.match(/^检索词 · (.+)$/m)?.[1].trim().split(/\s+/)
+  const mock=folder==='mock'
+  if(!id||ids.has(id)||name!==id+'.md'||!source||(!mock&&!url)||!keywords?.[0])throw Error('检查规则编号、来源和检索词 '+file)
+  ids.add(id)
+  const fields={}
+  for(const match of text.matchAll(/^\*\*(Policy|Guidance|Violation|Exception|Action) [^*\n]+\*\*[ \t　]*([\s\S]*?)(?=^\*\*|^检索词 · )/gm)){
+   const k=match[1].toLowerCase()
+   if(fields[k]||!match[2].trim())throw Error('检查字段 '+file)
+   fields[k]=match[2].trim()
+  }
+  if(Object.keys(fields).length!==5)throw Error('规则缺少五项字段 '+file)
+  const terms=[aliases[id],...keywords.map(x=>x.replace(/[.*+?^$()|[\]\\]/g,'\\$&'))].filter(Boolean).join('|')
+  new RegExp(terms,'i')
+  return {id,domain,source,url,...fields,topic:keywords[0],terms,mock,file:'dify/'+file}
+ })
+}
+// Only the JSON Schema keywords used by the two bundled contracts.
+function validate(s,x){
+ if(s.enum&&!s.enum.includes(x))throw Error('enum')
+ if(s.type==='string'&&(typeof x!=='string'||x.trim().length<(s.minLength||0)))throw Error('string')
+ if(s.type==='array'){
+  if(!Array.isArray(x))throw Error('array')
+  x.forEach(v=>validate(s.items,v))
+ }
+ if(s.type==='object'){
+  if(!x||typeof x!=='object'||Array.isArray(x)||s.required.some(k=>!Object.hasOwn(x,k)))throw Error('required')
+  for(const [k,v] of Object.entries(x)){
+   if(Object.hasOwn(s.properties,k))validate(s.properties[k],v)
+   else if(s.additionalProperties===false)throw Error('additional')
+  }
+ }
+}
+function node(promptFile,schemaFile){
+ const schema=JSON.parse(read(schemaFile))
+ const prompt=read(promptFile)+'\n严格遵守 JSON Schema：'+JSON.stringify(schema)
+ return {prompt,check:x=>validate(schema,x)}
+}
+module.exports={rules:load('policies'),mocks:load('mock'),extract:node('prompt.txt','schema.json'),judge:node('judge.txt','judge-schema.json')}

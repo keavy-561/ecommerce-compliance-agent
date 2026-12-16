@@ -1,7 +1,9 @@
 const http=require('node:http'), fs=require('node:fs'), path=require('node:path')
 const config=path.join(__dirname,'.env')
 if(require.main===module && fs.existsSync(config))process.loadEnvFile(config)
-const rules=require('./rules.json'), key=process.env.LLM_API_KEY?.trim()
+const cloud=require("./dify-cloud")
+const {rules,mocks,extract,judge}=require('./workflow')
+const key=process.env.LLM_API_KEY?.trim()
 const model=process.env.LLM_MODEL||'deepseek-flash'
 const endpoint=process.env.LLM_API_URL||'https://api.deepseek.com/chat/completions'
 async function generate(task,data){
@@ -12,22 +14,21 @@ async function generate(task,data){
  return JSON.parse((await res.json()).choices[0].message.content)
 }
 function failure(e){return /^HTTP [0-9]{3}$/.test(e.message)?e.message:'连接超时、配置或响应异常'}
-const mock=require('./mock.json')
-const prompt=fs.readFileSync(path.join(__dirname,'dify/prompt.txt'),'utf8')
 async function review(data){
  const item=typeof data==='string'?{product_title:data,product_description:'',product_category:'',market:'US'}:data
  const {product_title,product_description,product_category,market}=item
  if(market!=='US'||![product_title,product_description,product_category].every(x=>typeof x==='string')||!product_title.trim())throw Error()
  const input=[product_title,product_description,product_category].filter(Boolean).join('\n')
- const library=item.poc===true?[...rules,mock]:rules
+ const library=item.poc===true?[...rules,...mocks]:rules
  let facts={}, mode=key?'云端 API · '+model:'未配置 API Key · 仅词典初筛',  extracted=false
  if(key)try{
- const obj=await generate(prompt,{product_title,product_description,product_category,market})
+ const obj=await generate(extract.prompt,{product_title,product_description,product_category,market})
+ extract.check(obj)
  const grounded=x=>typeof x==='string'&&x.trim()&&input.includes(x)
  for(const k of ['brand','claims','risk_keywords'])facts[k]=obj[k].filter(grounded)
  facts.category=grounded(obj.category)?obj.category:product_category
  facts.purpose=grounded(obj.purpose)?obj.purpose:''
- facts.risk_categories=obj.risk_categories.filter(x=>[...rules,mock].some(r=>r.topic===x))
+ facts.risk_categories=obj.risk_categories.filter(x=>library.some(r=>r.topic===x))
  if(typeof obj.search_query!=='string'||!obj.search_query.trim())throw Error()
  facts.search_query=obj.search_query
  extracted=true
@@ -44,18 +45,34 @@ async function review(data){
  }
  const score=r=>Number(facts.search_query.includes(r.topic))+Number(new RegExp(r.terms,'i').test(facts.search_query))+Number(r.evidence.length>0)
  hits=hits.sort((a,b)=>score(b)-score(a)).slice(0,5)
+ let retrieval='本地政策',problem=''
+ if(cloud.state!=='未配置'){
+  const mocksOnly=hits.filter(h=>h.mock)
+  hits=[]
+  try{
+   if(!extracted)facts.search_query=[product_title,product_description,product_category].filter(Boolean).join(' ')
+   const remote=await cloud.retrieve(facts.search_query,input)
+   hits=[...remote,...mocksOnly]
+   retrieval='Dify Cloud · '+remote.length+' 条'+(mocksOnly.length?' + 本地模拟':'')
+  }catch(e){
+   retrieval='Dify Cloud 检索失败'
+   problem=['配置不完整','政策版本或分段不匹配','响应格式错误'].includes(e.message)?e.message:failure(e)
+  }
+ }
+ mode+=' · '+retrieval
  const manual=reason=>({decision:'REVIEW',risk_level:'UNKNOWN',reason,recommendation:'提交人工复核，核对原文、适用政策和证明材料。',findings:[]})
- let result=manual(!hits.length?'未检索到相关政策，无法判断。':'仅有词典线索，未完成模型判断。')
+ let result=manual(problem?retrieval + " · "+problem:!hits.length?'未检索到相关政策，无法判断。':'仅有词典线索，未完成模型判断。')
  if(hits.length&&extracted)try{
  const context=hits.map(({terms,...rule})=>rule)
- const out=await generate(fs.readFileSync(path.join(__dirname,'dify/judge.txt'),'utf8'),{product_title,product_description,market,product_category,context})
+ const out=await generate(judge.prompt,{product_title,product_description,market,product_category,context})
+ judge.check(out)
  const valid=x=>typeof x==='string'&&x.trim()
  const check=x=>{if(!x)throw Error('invalid')}
  check(['PASS','REVIEW','BLOCK'].includes(out.decision)&&['LOW','MEDIUM','HIGH','UNKNOWN'].includes(out.risk_level)&&valid(out.reason)&&valid(out.recommendation))
  check(Array.isArray(out.findings)&&out.findings.length===hits.length)
  const findings=hits.map(h=>{
  const f=out.findings.find(x=>x.policy_id===h.id)
- check(f&&['CLEAR','UNCERTAIN','CONFIRMED'].includes(f.status)&&[f.guidance_analysis,f.violation_analysis,f.exception_analysis].every(valid))
+ check(f&&f.policy_basis.trim()===h.policy&&['CLEAR','UNCERTAIN','CONFIRMED'].includes(f.status)&&[f.guidance_analysis,f.violation_analysis,f.exception_analysis].every(valid))
  check(Array.isArray(f.evidence)&&f.evidence.every(x=>valid(x)&&input.includes(x)))
  return {policy_id:h.id,policy_basis:h.policy,risk_category:h.domain,status:f.status,evidence:f.evidence,guidance_analysis:f.guidance_analysis,violation_analysis:f.violation_analysis,exception_analysis:f.exception_analysis}
  })
@@ -67,13 +84,13 @@ async function review(data){
  const route={PASS:'建议通过',REVIEW:'人工复核',BLOCK:'建议拦截'}[result.decision]
  const summary={}
  for(const k of ['policy_id','policy_basis','risk_category','exception_analysis','evidence'])summary[k]=result.findings.flatMap(f=>f[k])
- return {item,input,mode,facts,hits,...result,...summary,route,time:new Date().toISOString(),version:'US-0.4'}
+ return {retrieval,item,input,mode,facts,hits,...result,...summary,route,time:new Date().toISOString(),version:'US-0.6'}
 }
 module.exports=review
 if(require.main===module)http.createServer(async(req,res)=>{
  try{
  if(req.headers.host!=='127.0.0.1:8731')throw Error()
- if(req.url==='/status')return res.end(JSON.stringify({configured:!!key,model,host:new URL(endpoint).hostname}))
+ if(req.url==='/status')return res.end(JSON.stringify({dify:cloud.state,configured:!!key,model,host:new URL(endpoint).hostname}))
  if(req.url==='/'&&req.method==='GET'){res.setHeader('Content-Type','text/html;charset=utf-8');return res.end(fs.readFileSync(path.join(__dirname,'index.html')))}
  if(req.url!=='/review'||req.method!=='POST'||req.headers['content-type']!=='application/json')throw Error()
  let body='';req.setEncoding('utf8');for await(const chunk of req){body+=chunk;if(body.length>30000)throw Error()}

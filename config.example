@@ -1,3 +1,6 @@
 LLM_API_KEY=
 LLM_MODEL=deepseek-flash
 LLM_API_URL=https://api.deepseek.com/chat/completions
+
+DIFY_DATASET_ID=
+DIFY_API_KEY=

@@ -13,7 +13,7 @@ input:not([type]),select,textarea{width:100%;padding:10px;border:1px solid #b7c9
 <div><h2 id="status">审核结果</h2><div id="results">商品信息提取 → 政策检索 → 风险判断 → 分流建议</div></div></main>
 <script>
 const $=id=>document.getElementById(id)
-fetch('/status').then(r=>r.json()).then(s=>$('cloud').textContent=s.configured?s.host+' / '+s.model+' · 提交将发送商品内容至云端，每件 1–2 次请求，可能产生费用。':'未配置 API Key，仅词典初筛。请填写 .env 后重启服务。').catch(()=>$('cloud').textContent='请检查 API 配置')
+fetch('/status').then(r=>r.json()).then(s=>$('cloud').textContent='Dify Cloud '+s.dify+(s.dify==='未配置'?' · 本地政策检索。':' · 查询将发送到 Dify，未启用模型时发送商品原文。')+(s.configured?s.host+' / '+s.model+' · 提交将发送商品内容至云端，每件 1–2 次请求，可能产生费用。':'未配置 API Key，仅词典初筛。请填写 .env 后重启服务。')).catch(()=>$('cloud').textContent='请检查 API 配置')
 let rows=[]
 $('examples').onclick=()=>{$('batch').open=false;$('title').value='维生素营养补充剂';$('desc').value='7天彻底治愈糖尿病';$('category').value='营养补充剂';$('poc').checked=true;$('items').value=['维生素膳食补充剂，临床证明，保证七天见效','适用于 iPhone 的第三方手机壳，非官方','Disposable vape 5000 puffs','白色纯棉毛巾'].join('\n')}
 $('save').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(rows,null,2)],{type:'application/json'}));a.download='reviews.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
@@ -30,13 +30,13 @@ add('h3',input)
 try{
 const res=await fetch('/review',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({market:$('market').value,product_category:$('category').value,product_title:input,product_description:batch?'':$('desc').value,poc:$('poc').checked})})
 const r=await res.json();rows.push(r);add('b',r.decision+' · '+r.route+' / '+r.risk_level);add('p',r.reason);add('p','建议 · '+r.recommendation);add('small',r.mode)
-add('p',r.item.product_description);add('small','提取与检索 JSON · '+(r.item.poc?'POC 测试':'常规模式'));add('pre',JSON.stringify(r.facts,null,2))
+add('p',r.item.product_description);add('small','① 信息提取与检索 JSON · '+(r.item.poc?'POC 测试':'常规模式'));add('pre',JSON.stringify(r.facts,null,2))
 for(const [key,label] of Object.entries({product:'商品',brand:'品牌',claims:'宣称',credentials:'资质自述'}))if(r.facts[key]?.length)add('p',label+' · '+r.facts[key].join('、'))
-for(const h of r.hits){
+add('p','② 政策检索 · '+r.hits.length+' 条候选规则');for(const h of r.hits){
 add('hr','');add('b',(h.mock?'模拟规则 · ':'')+h.id+'　'+h.domain);add('p','原文 · '+(h.evidence.join(' / ')||'主题召回，需核对原文'))
 for(const [k,v] of Object.entries({policy:'政策',guidance:'指引',violation:'违规条件',exception:'例外与边界',action:'处理措施'}))add('p',v+' · '+h[k])
 const f=r.findings.find(x=>x.policy_id===h.id);if(f)add('pre',JSON.stringify(f,null,2))
-if(h.mock){add('small',h.source);continue}const a=add('a',h.source+' ↗');a.href=h.url;a.target='_blank';a.rel='noopener'
+add('p','规则文件 · '+h.file);if(h.segment_id)add('p','Dify 分段 · '+h.segment_id+' / 得分 '+(h.score??'未提供'));if(h.mock){add('small',h.source);continue}const a=add('a',h.source+' ↗');a.href=h.url;a.target='_blank';a.rel='noopener'
 }
 }catch{rows.push({input,error:true});add('b','审核失败，请检查服务和输入长度')}
 }
