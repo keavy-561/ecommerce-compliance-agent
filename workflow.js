@@ -46,3 +46,16 @@ function node(promptFile,schemaFile){
  return {prompt,check:x=>validate(schema,x)}
 }
 module.exports={rules:load('policies'),mocks:load('mock'),extract:node('prompt.txt','schema.json'),judge:node('judge.txt','judge-schema.json')}
+const {createHash,randomUUID}=require('node:crypto')
+module.exports.startAudit=function(library,model){
+ const policy_version=createHash('sha256').update(JSON.stringify(library)).digest('hex').slice(0,16)
+ return {task_id:randomUUID(),policy_version,model,started_at:new Date().toISOString(),errors:[]}
+}
+module.exports.auditError=function(stage,e){
+ const message=String(e.message)
+ const kind=stage==='retrieval'?'DIFY':stage==='evidence'?'EVIDENCE':stage.endsWith('_schema')||e instanceof SyntaxError?'SCHEMA':'MODEL'
+ const code=/^HTTP [0-9]{3}$/.test(message)?message:
+  ['政策版本或分段不匹配','配置不完整','响应格式错误'].includes(message)?message:
+  e.name==='TimeoutError'?'TIMEOUT':kind==='SCHEMA'?'INVALID_OUTPUT':kind==='EVIDENCE'?'INVALID_CITATION':'REQUEST_FAILED'
+ return {stage,kind,code}
+}

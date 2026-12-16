@@ -2,7 +2,7 @@ const http=require('node:http'), fs=require('node:fs'), path=require('node:path'
 const config=path.join(__dirname,'.env')
 if(require.main===module && fs.existsSync(config))process.loadEnvFile(config)
 const cloud=require("./dify-cloud")
-const {rules,mocks,extract,judge}=require('./workflow')
+const {rules,mocks,extract,judge,startAudit,auditError}=require('./workflow')
 const key=process.env.LLM_API_KEY?.trim()
 const model=process.env.LLM_MODEL||'deepseek-flash'
 const endpoint=process.env.LLM_API_URL||'https://api.deepseek.com/chat/completions'
@@ -20,9 +20,12 @@ async function review(data){
  if(market!=='US'||![product_title,product_description,product_category].every(x=>typeof x==='string')||!product_title.trim())throw Error()
  const input=[product_title,product_description,product_category].filter(Boolean).join('\n')
  const library=item.poc===true?[...rules,...mocks]:rules
+ const audit=startAudit(library,key?model:null)
+ let stage='extract'
  let facts={}, mode=key?'云端 API · '+model:'未配置 API Key · 仅词典初筛',  extracted=false
  if(key)try{
  const obj=await generate(extract.prompt,{product_title,product_description,product_category,market})
+ stage='extract_schema'
  extract.check(obj)
  const grounded=x=>typeof x==='string'&&x.trim()&&input.includes(x)
  for(const k of ['brand','claims','risk_keywords'])facts[k]=obj[k].filter(grounded)
@@ -32,7 +35,7 @@ async function review(data){
  if(typeof obj.search_query!=='string'||!obj.search_query.trim())throw Error()
  facts.search_query=obj.search_query
  extracted=true
- }catch(e){mode=failure(e)+' · API 提取失败 · 词典初筛';facts={}}
+ }catch(e){audit.errors.push(auditError(stage,e));mode=failure(e)+' · API 提取失败 · 词典初筛';facts={}}
  let hits=library.flatMap(r=>{
  const evidence=[...new Set(input.match(new RegExp(r.terms,'gi'))||[])]
  const viaTopic=facts.risk_categories?.includes(r.topic)||facts.search_query?.includes(r.topic)||new RegExp(r.terms,"i").test(facts.search_query||"")
@@ -45,6 +48,7 @@ async function review(data){
  }
  const score=r=>Number(facts.search_query.includes(r.topic))+Number(new RegExp(r.terms,'i').test(facts.search_query))+Number(r.evidence.length>0)
  hits=hits.sort((a,b)=>score(b)-score(a)).slice(0,5)
+ const searchStart=Date.now()
  let retrieval='本地政策',problem=''
  if(cloud.state!=='未配置'){
   const mocksOnly=hits.filter(h=>h.mock)
@@ -55,17 +59,22 @@ async function review(data){
    hits=[...remote,...mocksOnly]
    retrieval='Dify Cloud · '+remote.length+' 条'+(mocksOnly.length?' + 本地模拟':'')
   }catch(e){
+   audit.errors.push(auditError('retrieval',e))
    retrieval='Dify Cloud 检索失败'
    problem=['配置不完整','政策版本或分段不匹配','响应格式错误'].includes(e.message)?e.message:failure(e)
   }
  }
+ audit.retrieval_ms=Date.now()-searchStart
  mode+=' · '+retrieval
  const manual=reason=>({decision:'REVIEW',risk_level:'UNKNOWN',reason,recommendation:'提交人工复核，核对原文、适用政策和证明材料。',findings:[]})
  let result=manual(problem?retrieval + " · "+problem:!hits.length?'未检索到相关政策，无法判断。':'仅有词典线索，未完成模型判断。')
  if(hits.length&&extracted)try{
+ stage="judge"
  const context=hits.map(({terms,...rule})=>rule)
  const out=await generate(judge.prompt,{product_title,product_description,market,product_category,context})
+ stage="judge_schema"
  judge.check(out)
+ stage="evidence"
  const valid=x=>typeof x==='string'&&x.trim()
  const check=x=>{if(!x)throw Error('invalid')}
  check(['PASS','REVIEW','BLOCK'].includes(out.decision)&&['LOW','MEDIUM','HIGH','UNKNOWN'].includes(out.risk_level)&&valid(out.reason)&&valid(out.recommendation))
@@ -80,16 +89,29 @@ async function review(data){
  out.decision==='PASS'&&out.risk_level==='LOW'&&findings.every(f=>f.status==='CLEAR')||
  out.decision==='BLOCK'&&out.risk_level==='HIGH'&&findings.some(f=>f.status==='CONFIRMED'&&f.policy_id==='RS-02')))
  result={...(safe?{decision:out.decision,risk_level:out.risk_level,reason:out.reason,recommendation:out.recommendation}:manual('证据、处理措施或模拟规则不支持自动分流。')),findings}
- }catch(e){mode+=' · 判断未完成';result=manual('模型调用或引用校验失败，无法可靠判断。')}
+ }catch(e){audit.errors.push(auditError(stage,e));mode+=' · 判断未完成';result=manual('模型调用或引用校验失败，无法可靠判断。')}
  const route={PASS:'建议通过',REVIEW:'人工复核',BLOCK:'建议拦截'}[result.decision]
  const summary={}
  for(const k of ['policy_id','policy_basis','risk_category','exception_analysis','evidence'])summary[k]=result.findings.flatMap(f=>f[k])
- return {retrieval,item,input,mode,facts,hits,...result,...summary,route,time:new Date().toISOString(),version:'US-0.6'}
+ return {...audit,retrieval,item:{product_title,product_description,product_category,market,poc:item.poc===true},input,mode,facts,hits,...result,...summary,route,time:new Date().toISOString(),version:'US-0.7'}
 }
 module.exports=review
+const storage=require.main===module?require('./storage'):null
 if(require.main===module)http.createServer(async(req,res)=>{
  try{
  if(req.headers.host!=='127.0.0.1:8731')throw Error()
+ res.setHeader('Cache-Control','no-store')
+ const send=value=>{res.setHeader('Content-Type','application/json;charset=utf-8');res.end(JSON.stringify(value))}
+ if(req.method==='GET'){
+  const url=new URL(req.url,'http://127.0.0.1:8731')
+  if(url.pathname==='/history'){
+   const offset=Number(url.searchParams.get('offset')||0)
+   if(!Number.isSafeInteger(offset)||offset<0)throw Error()
+   return send(storage.history(url.searchParams.get('task_id'),offset))
+  }
+  if(req.url==='/analytics')return send(storage.analytics())
+  if(req.url==='/evaluation')return send(storage.evaluation())
+ }
  if(req.method==='GET'&&req.url==='/policies'){
   res.setHeader('Content-Type','application/json;charset=utf-8')
   return res.end(JSON.stringify([...rules,...mocks].map(({terms,...r})=>r)))
@@ -101,8 +123,9 @@ if(require.main===module)http.createServer(async(req,res)=>{
  }
  if(req.url==='/status')return res.end(JSON.stringify({dify:cloud.state,configured:!!key,model,host:new URL(endpoint).hostname}))
  if(req.url==='/'&&req.method==='GET'){res.setHeader('Content-Type','text/html;charset=utf-8');return res.end(fs.readFileSync(path.join(__dirname,'index.html')))}
- if(!['/review','/retrieve'].includes(req.url)||req.method!=='POST'||req.headers['content-type']!=='application/json')throw Error()
+ if(!['/review','/retrieve','/feedback'].includes(req.url)||req.method!=='POST'||req.headers['content-type']!=='application/json')throw Error()
  let body='';req.setEncoding('utf8');for await(const chunk of req){body+=chunk;if(body.length>30000)throw Error()}
+ if(req.url==='/feedback')return send(storage.feedback(JSON.parse(body)))
  if(req.url==='/retrieve'){
   const q=JSON.parse(body).query?.trim()
   if(!q||q.length>500)throw Error()
@@ -113,7 +136,8 @@ if(require.main===module)http.createServer(async(req,res)=>{
   }catch(e){res.writeHead(502);return res.end(JSON.stringify({error:failure(e)}))}
  }
  const data=JSON.parse(body),input=typeof data.input==='string'?data.input:data
- res.setHeader('Content-Type','application/json');res.end(JSON.stringify(await review(input)))
+ const result=await review(input)
+ try{return send(storage.save(result))}catch{res.writeHead(500);res.end()}
  }catch{res.writeHead(400);res.end()}
 }).listen(8731,'127.0.0.1',()=>console.log('http://127.0.0.1:8731'))
 if(require.main===module && process.argv.includes('--open'))setTimeout(()=>require('node:child_process').execFile('explorer.exe',['http://127.0.0.1:8731']),500)
