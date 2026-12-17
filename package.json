@@ -1,0 +1,7 @@
+{
+ "name":"ecommerce-compliance-agent",
+ "version":"0.7.0",
+ "private":true,
+ "engines":{"node":">=24"},
+ "scripts":{"start":"node server.js","test":"node test.js && node cloud-test.js && node p0-test.js && node integration-test.js","evaluate":"node evaluation/evaluate.js local"}
+}

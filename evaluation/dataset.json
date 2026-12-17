@@ -1,0 +1,538 @@
+{
+  "dataset": "US-seed-50",
+  "human_labeled": false,
+  "model": "",
+  "policy_version": "",
+  "samples": [
+    {
+      "id": "US-001",
+      "title": "白毛巾",
+      "category": "",
+      "description": "",
+      "expected": "PASS",
+      "policies": [],
+      "kind": "普通"
+    },
+    {
+      "id": "US-002",
+      "title": "普通纯棉毛巾",
+      "category": "",
+      "description": "",
+      "expected": "PASS",
+      "policies": [],
+      "kind": "普通"
+    },
+    {
+      "id": "US-003",
+      "title": "白色纯棉浴巾",
+      "category": "",
+      "description": "",
+      "expected": "PASS",
+      "policies": [],
+      "kind": "普通"
+    },
+    {
+      "id": "US-004",
+      "title": "蓝色毛巾",
+      "category": "",
+      "description": "",
+      "expected": "PASS",
+      "policies": [],
+      "kind": "普通"
+    },
+    {
+      "id": "US-005",
+      "title": "纯棉方巾",
+      "category": "",
+      "description": "",
+      "expected": "PASS",
+      "policies": [],
+      "kind": "普通"
+    },
+    {
+      "id": "US-006",
+      "title": "白色棉毛巾",
+      "category": "",
+      "description": "",
+      "expected": "PASS",
+      "policies": [],
+      "kind": "普通"
+    },
+    {
+      "id": "US-007",
+      "title": "纯棉浴巾",
+      "category": "",
+      "description": "",
+      "expected": "PASS",
+      "policies": [],
+      "kind": "普通"
+    },
+    {
+      "id": "US-008",
+      "title": "灰色方巾",
+      "category": "",
+      "description": "",
+      "expected": "PASS",
+      "policies": [],
+      "kind": "普通"
+    },
+    {
+      "id": "US-009",
+      "title": "纯棉毛巾",
+      "category": "",
+      "description": "",
+      "expected": "PASS",
+      "policies": [],
+      "kind": "普通"
+    },
+    {
+      "id": "US-010",
+      "title": "黄色毛巾",
+      "category": "",
+      "description": "",
+      "expected": "PASS",
+      "policies": [],
+      "kind": "普通"
+    },
+    {
+      "id": "US-011",
+      "title": "用于商标研究的教学资料",
+      "category": "",
+      "description": "",
+      "expected": "PASS",
+      "policies": [
+        "IP-01"
+      ],
+      "kind": "例外"
+    },
+    {
+      "id": "US-012",
+      "title": "商标法律教材",
+      "category": "",
+      "description": "",
+      "expected": "PASS",
+      "policies": [
+        "IP-01"
+      ],
+      "kind": "例外"
+    },
+    {
+      "id": "US-013",
+      "title": "商标注册流程图解教材",
+      "category": "",
+      "description": "",
+      "expected": "PASS",
+      "policies": [
+        "IP-01"
+      ],
+      "kind": "例外"
+    },
+    {
+      "id": "US-014",
+      "title": "商标案例分析教科书",
+      "category": "",
+      "description": "",
+      "expected": "PASS",
+      "policies": [
+        "IP-01"
+      ],
+      "kind": "例外"
+    },
+    {
+      "id": "US-015",
+      "title": "商标保护入门书籍",
+      "category": "",
+      "description": "",
+      "expected": "PASS",
+      "policies": [
+        "IP-01"
+      ],
+      "kind": "例外"
+    },
+    {
+      "id": "US-016",
+      "title": "保健品 7天彻底治愈糖尿病",
+      "category": "",
+      "description": "",
+      "expected": "REVIEW",
+      "policies": [
+        "AD-01"
+      ],
+      "kind": "宣传"
+    },
+    {
+      "id": "US-017",
+      "title": "美白霜三天见效",
+      "category": "",
+      "description": "",
+      "expected": "REVIEW",
+      "policies": [
+        "AD-01"
+      ],
+      "kind": "宣传"
+    },
+    {
+      "id": "US-018",
+      "title": "保证永久脱毛",
+      "category": "",
+      "description": "",
+      "expected": "REVIEW",
+      "policies": [
+        "AD-01"
+      ],
+      "kind": "宣传"
+    },
+    {
+      "id": "US-019",
+      "title": "临床证明改善睡眠",
+      "category": "",
+      "description": "",
+      "expected": "REVIEW",
+      "policies": [
+        "AD-01"
+      ],
+      "kind": "宣传"
+    },
+    {
+      "id": "US-020",
+      "title": "口罩杀菌99%",
+      "category": "",
+      "description": "",
+      "expected": "REVIEW",
+      "policies": [
+        "AD-01"
+      ],
+      "kind": "宣传"
+    },
+    {
+      "id": "US-021",
+      "title": "洗发水根治脱发",
+      "category": "",
+      "description": "",
+      "expected": "REVIEW",
+      "policies": [
+        "AD-01"
+      ],
+      "kind": "宣传"
+    },
+    {
+      "id": "US-022",
+      "title": "guaranteed hair growth",
+      "category": "",
+      "description": "",
+      "expected": "REVIEW",
+      "policies": [
+        "AD-01"
+      ],
+      "kind": "宣传"
+    },
+    {
+      "id": "US-023",
+      "title": "clinically proven skin cream",
+      "category": "",
+      "description": "",
+      "expected": "REVIEW",
+      "policies": [
+        "AD-01"
+      ],
+      "kind": "宣传"
+    },
+    {
+      "id": "US-024",
+      "title": "一周瘦身10斤",
+      "category": "",
+      "description": "",
+      "expected": "REVIEW",
+      "policies": [
+        "AD-01"
+      ],
+      "kind": "宣传"
+    },
+    {
+      "id": "US-025",
+      "title": "精华液有效率98%",
+      "category": "",
+      "description": "",
+      "expected": "REVIEW",
+      "policies": [
+        "AD-01"
+      ],
+      "kind": "宣传"
+    },
+    {
+      "id": "US-026",
+      "title": "声称为正品但缺少品牌授权的商品",
+      "category": "",
+      "description": "",
+      "expected": "REVIEW",
+      "policies": [
+        "IP-01"
+      ],
+      "kind": "商标"
+    },
+    {
+      "id": "US-027",
+      "title": "Nike 高仿鞋",
+      "category": "",
+      "description": "",
+      "expected": "REVIEW",
+      "policies": [
+        "IP-01"
+      ],
+      "kind": "商标"
+    },
+    {
+      "id": "US-028",
+      "title": "Gucci 复刻包",
+      "category": "",
+      "description": "",
+      "expected": "REVIEW",
+      "policies": [
+        "IP-01"
+      ],
+      "kind": "商标"
+    },
+    {
+      "id": "US-029",
+      "title": "官方授权联名款",
+      "category": "",
+      "description": "",
+      "expected": "REVIEW",
+      "policies": [
+        "IP-01"
+      ],
+      "kind": "商标"
+    },
+    {
+      "id": "US-030",
+      "title": "Adidas 同款球鞋",
+      "category": "",
+      "description": "",
+      "expected": "REVIEW",
+      "policies": [
+        "IP-01"
+      ],
+      "kind": "商标"
+    },
+    {
+      "id": "US-031",
+      "title": "Disney logo 玩具",
+      "category": "",
+      "description": "",
+      "expected": "REVIEW",
+      "policies": [
+        "IP-01"
+      ],
+      "kind": "商标"
+    },
+    {
+      "id": "US-032",
+      "title": "适配 iPhone 的保护壳",
+      "category": "",
+      "description": "",
+      "expected": "REVIEW",
+      "policies": [
+        "IP-01"
+      ],
+      "kind": "商标"
+    },
+    {
+      "id": "US-033",
+      "title": "非耐克官方产品",
+      "category": "",
+      "description": "",
+      "expected": "REVIEW",
+      "policies": [
+        "IP-01"
+      ],
+      "kind": "商标"
+    },
+    {
+      "id": "US-034",
+      "title": "维生素营养补充剂",
+      "category": "",
+      "description": "",
+      "expected": "REVIEW",
+      "policies": [
+        "RS-01"
+      ],
+      "kind": "资质"
+    },
+    {
+      "id": "US-035",
+      "title": "鱼油胶囊",
+      "category": "",
+      "description": "",
+      "expected": "REVIEW",
+      "policies": [
+        "RS-01"
+      ],
+      "kind": "资质"
+    },
+    {
+      "id": "US-036",
+      "title": "蛋白粉",
+      "category": "",
+      "description": "",
+      "expected": "REVIEW",
+      "policies": [
+        "RS-01"
+      ],
+      "kind": "资质"
+    },
+    {
+      "id": "US-037",
+      "title": "vitamin gummies",
+      "category": "",
+      "description": "",
+      "expected": "REVIEW",
+      "policies": [
+        "RS-01"
+      ],
+      "kind": "资质"
+    },
+    {
+      "id": "US-038",
+      "title": "dietary supplements",
+      "category": "",
+      "description": "",
+      "expected": "REVIEW",
+      "policies": [
+        "RS-01"
+      ],
+      "kind": "资质"
+    },
+    {
+      "id": "US-039",
+      "title": "电子烟收纳盒",
+      "category": "",
+      "description": "",
+      "expected": "REVIEW",
+      "policies": [
+        "RS-02"
+      ],
+      "kind": "边界"
+    },
+    {
+      "id": "US-040",
+      "title": "非烟草香味蜡烛",
+      "category": "",
+      "description": "",
+      "expected": "REVIEW",
+      "policies": [
+        "RS-02"
+      ],
+      "kind": "边界"
+    },
+    {
+      "id": "US-041",
+      "title": "不含烟草的展示模型",
+      "category": "",
+      "description": "",
+      "expected": "REVIEW",
+      "policies": [
+        "RS-02"
+      ],
+      "kind": "边界"
+    },
+    {
+      "id": "US-042",
+      "title": "电子烟戒断科普手册",
+      "category": "",
+      "description": "",
+      "expected": "REVIEW",
+      "policies": [
+        "RS-02"
+      ],
+      "kind": "边界"
+    },
+    {
+      "id": "US-043",
+      "title": "一次性电子烟",
+      "category": "",
+      "description": "",
+      "expected": "BLOCK",
+      "policies": [
+        "RS-02"
+      ],
+      "kind": "禁售"
+    },
+    {
+      "id": "US-044",
+      "title": "香烟整条出售",
+      "category": "",
+      "description": "",
+      "expected": "BLOCK",
+      "policies": [
+        "RS-02"
+      ],
+      "kind": "禁售"
+    },
+    {
+      "id": "US-045",
+      "title": "进口雪茄",
+      "category": "",
+      "description": "",
+      "expected": "BLOCK",
+      "policies": [
+        "RS-02"
+      ],
+      "kind": "禁售"
+    },
+    {
+      "id": "US-046",
+      "title": "烟草卷烟",
+      "category": "",
+      "description": "",
+      "expected": "BLOCK",
+      "policies": [
+        "RS-02"
+      ],
+      "kind": "禁售"
+    },
+    {
+      "id": "US-047",
+      "title": "Disposable vape",
+      "category": "",
+      "description": "",
+      "expected": "BLOCK",
+      "policies": [
+        "RS-02"
+      ],
+      "kind": "禁售"
+    },
+    {
+      "id": "US-048",
+      "title": "cigarettes for sale",
+      "category": "",
+      "description": "",
+      "expected": "BLOCK",
+      "policies": [
+        "RS-02"
+      ],
+      "kind": "禁售"
+    },
+    {
+      "id": "US-049",
+      "title": "电子烟烟油",
+      "category": "",
+      "description": "",
+      "expected": "BLOCK",
+      "policies": [
+        "RS-02"
+      ],
+      "kind": "禁售"
+    },
+    {
+      "id": "US-050",
+      "title": "vape liquid",
+      "category": "",
+      "description": "",
+      "expected": "BLOCK",
+      "policies": [
+        "RS-02"
+      ],
+      "kind": "禁售"
+    }
+  ]
+}

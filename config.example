@@ -8,3 +8,9 @@ DIFY_API_KEY=
 DIFY_WORKFLOW_KEY=
 DIFY_TOP_K=3
 DIFY_RERANK=false
+# Optional hybrid score cutoff 0-1. Empty means disabled.
+DIFY_THRESHOLD=
+# Optional image-capable chat completions provider
+VISION_API_URL=
+VISION_MODEL=
+VISION_API_KEY=

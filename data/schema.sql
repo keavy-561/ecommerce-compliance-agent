@@ -20,3 +20,8 @@ CREATE INDEX IF NOT EXISTS task_feedback ON feedback(task_id,id DESC);
 CREATE TABLE IF NOT EXISTS evaluation_runs(
  id INTEGER PRIMARY KEY, dataset TEXT NOT NULL, created_at TEXT NOT NULL, result TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS strategy_events(
+ id TEXT NOT NULL, version INTEGER NOT NULL, status TEXT NOT NULL,
+ actor TEXT NOT NULL, reason TEXT NOT NULL, snapshot TEXT NOT NULL,
+ created TEXT NOT NULL, PRIMARY KEY(id,version)
+);

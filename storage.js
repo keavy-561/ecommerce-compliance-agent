@@ -3,7 +3,7 @@ const stmt=sql=>db.prepare(sql)
 function save(r){
  db.exec('BEGIN IMMEDIATE')
  try{
-  stmt('INSERT INTO reviews VALUES(?,?,?,?,?,?,?)').run(r.task_id,r.time,r.item.market,+!!r.item.poc,r.decision,+!!r.errors.length,JSON.stringify(r))
+  stmt('INSERT INTO reviews VALUES(?,?,?,?,?,?,?)').run(r.task_id,r.time,r.item.market,+(r.item.poc||r.item.demo?1:0),r.decision,+!!r.errors.length,JSON.stringify(r))
   const insert=stmt('INSERT INTO review_findings VALUES(?,?,?,?,?)')
   for(const h of r.hits){
    const f=r.findings.find(x=>x.policy_id===h.id)
@@ -15,7 +15,10 @@ function save(r){
 }
 function history(id,offset=0){
  const rows=stmt('SELECT result, (SELECT json_object(\'decision\',decision,\'reason\',reason,\'time\',created_at) FROM feedback f WHERE f.task_id=r.task_id ORDER BY id DESC LIMIT 1) AS latest FROM reviews r WHERE (? IS NULL OR task_id=?) ORDER BY created_at DESC,rowid DESC LIMIT 50 OFFSET ?').all(id,id,offset)
- return rows.map(row=>({...JSON.parse(row.result),feedback:JSON.parse(row.latest)}))
+ return rows.map(row=>{
+  const r=JSON.parse(row.result),feedback=JSON.parse(row.latest)
+  return {...r,feedback,ai_decision:r.decision,human_decision:feedback?.decision||null,final_decision:feedback?.decision||r.decision,disagreement:!!feedback&&feedback.decision!==r.decision}
+ })
 }
 function feedback({task_id,decision,reason}){
  if(typeof task_id!=='string'||!['PASS','REVIEW','BLOCK'].includes(decision)||typeof reason!=='string'||!reason.trim()||reason.length>2000||!stmt('SELECT 1 FROM reviews WHERE task_id=?').get(task_id))throw Error('invalid feedback')
@@ -28,7 +31,9 @@ function analytics(){
  const group=(field,where)=>stmt("SELECT "+field+" AS label,count(DISTINCT r.task_id) AS n FROM reviews r JOIN review_findings f USING(task_id) WHERE r.poc=0 AND "+where+" GROUP BY "+field+" ORDER BY n DESC").all()
  const risk="f.status='CONFIRMED'"
  const markets=group('market',risk)
- return {...summary,risk:markets.reduce((n,m)=>n+m.n,0),markets,categories:group('category',risk),policies:group('policy_id','1'),mock:stmt('SELECT count(*) n FROM reviews WHERE poc=1').get().n}
+ const timing=stmt("SELECT avg(json_extract(result,'$.elapsed_ms')) elapsed, avg(json_extract(result,'$.retrieval_ms')) retrieval FROM reviews WHERE poc=0").get()
+ const queue=stmt("WITH q AS (SELECT decision ai,(SELECT decision FROM feedback WHERE task_id=r.task_id ORDER BY id DESC LIMIT 1) human FROM reviews r WHERE poc=0) SELECT count(*) FILTER(WHERE coalesce(human,ai)='REVIEW') pending,count(*) FILTER(WHERE human!=ai) conflicts FROM q").get()
+ return {...timing,...queue,...summary,risk:markets.reduce((n,m)=>n+m.n,0),markets,categories:group('category',risk),policies:group('policy_id','1'),mock:stmt('SELECT count(*) n FROM reviews WHERE poc=1').get().n}
 }
 function evaluation(){
  const run=stmt('SELECT * FROM evaluation_runs ORDER BY id DESC LIMIT 1').get()
@@ -58,10 +63,12 @@ function evaluate(data){
  }
  const size=samples.length,ratio=(a,b)=>b?a/b:null
  const fingerprint=require('node:crypto').createHash('sha256').update(JSON.stringify(truth.sort((a,b)=>a[0]<b[0]?-1:1))).digest('hex')
- const result={model,policy_version,human_labeled,size,fingerprint,tp,tn,fp,fn,review,
+ const targets=samples.filter(x=>Array.isArray(x.policies)&&x.policies.length&&Array.isArray(x.got))
+ const policyRecall=targets.length?targets.filter(x=>x.policies.every(p=>x.got.includes(p))).length/targets.length:null
+ const result={policyRecall,reviewRate:review/size,model,policy_version,human_labeled,size,fingerprint,tp,tn,fp,fn,review,
   precision:ratio(tp,tp+fp),recall:ratio(tp,tp+fn),accuracy:(tp+tn)/size,f1:ratio(2*tp,2*tp+fp+fn),
   fpr:ratio(fp,fp+tn),fnr:ratio(fn,fn+tp),exact:exact/size,cases,
-  samples:samples.map(({id,title,category,description,expected,predicted})=>({id,title,category,description,expected,predicted}))}
+  samples:samples.map(({id,title,category,description,expected,predicted,policies,got})=>({id,title,category,description,expected,predicted,policies,got}))}
  saveEvaluation(dataset,result)
  return evaluation()
 }
@@ -70,3 +77,42 @@ function comparisons(){
 }
 module.exports.evaluate=evaluate
 module.exports.comparisons=comparisons
+function strategies(){
+ const result=new Map()
+ for(const row of stmt('SELECT * FROM strategy_events ORDER BY rowid').all()){
+  const history=result.get(row.id)?.history||[]
+  const {snapshot,...meta}=row
+  const rule=JSON.parse(snapshot)
+  history.push({...meta,rule})
+  const live=['Published','Disabled'].includes(row.status)?row.status==='Published'?{...rule,id:row.id,version:row.version,effective:row.created}:null:result.get(row.id)?.live
+  result.set(row.id,{...rule,...meta,history,live})
+ }
+ return [...result.values()].reverse()
+}
+function change(data){
+ const {actor,reason,op,id,version}=data
+ const valid=x=>typeof x==='string'&&x.trim()&&x.length<2000
+ if(!valid(actor)||!valid(reason))throw Error('需要操作人和原因')
+ const old=strategies().find(x=>x.id===id)
+ if(id&&(!old||old.version!==version))throw Error('版本已变更')
+ let rule=old?.history.at(-1).rule,status
+ if(op==='edit'){
+  rule=Object.fromEntries(['domain','policy','guidance','violation','exception','action','url','keyword'].map(k=>[k,data[k]]))
+  if(!Object.values(rule).every(valid)||new URL(rule.url).protocol!=='https:')throw Error('请填写五项和 HTTPS 来源')
+  Object.assign(rule,{market:'US',platform:'TikTok Shop',requires_human_review:true})
+  status='Draft'
+ }else if(op==='test'&&old?.status==='Draft'&&valid(data.input)&&data.input.includes(rule.keyword)){
+  status='Pending Review'
+  rule={...rule,test:data.input}
+ }else if(op==='publish'&&old?.status==='Pending Review')status='Published'
+ else if(op==='disable'&&old?.live){rule=old.history.find(h=>h.version===old.live.version).rule;status='Disabled'}
+ else if(op==='rollback'&&old){
+  rule=old.history.find(x=>x.version===data.target&&x.status==='Published')?.rule
+  if(!rule)throw Error('无该版本')
+  status='Draft'
+ }else throw Error('操作不适用')
+ stmt('INSERT INTO strategy_events VALUES(?,?,?,?,?,?,?)').run(id||'LOCAL-'+require('node:crypto').randomUUID().slice(0,8),(version||0)+1,status,actor,reason,JSON.stringify(rule),new Date().toISOString())
+ return strategies()
+}
+module.exports.strategies=strategies
+module.exports.change=change

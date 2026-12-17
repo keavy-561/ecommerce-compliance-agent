@@ -49,7 +49,7 @@ module.exports={rules:load('policies'),mocks:load('mock'),extract:node('prompt.t
 const {createHash,randomUUID}=require('node:crypto')
 module.exports.startAudit=function(library,model){
  const policy_version=createHash('sha256').update(JSON.stringify(library)).digest('hex').slice(0,16)
- return {task_id:randomUUID(),policy_version,model,started_at:new Date().toISOString(),errors:[]}
+ return {prompt_version:createHash('sha256').update(module.exports.extract.prompt+module.exports.judge.prompt).digest('hex').slice(0,12),task_id:randomUUID(),policy_version,model,started_at:new Date().toISOString(),errors:[]}
 }
 module.exports.auditError=function(stage,e){
  const message=String(e.message)

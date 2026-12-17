@@ -25,15 +25,26 @@ async function init(){
  if($('#store'))$('#store').textContent='Dify · '+s.dify
  if(page===0){
  $('#notice').textContent=s.workflow?'Dify Workflow · 模拟测试走本地编排。文本发送至云端，可能计费。':(s.configured?s.model+' · 每件最多两次模型调用，可能计费':'未配置模型 · 仅初筛')+' / Dify '+s.dify+'。文本按配置发送至云端，审核记录保存至本机 SQLite。'
- reviewPage()
+ if(s.invalidWorkflow)$('#notice').textContent+=' Workflow 密钥类型错误，已禁用云端编排。'
+ reviewPage(s)
  }else if(page===2)await dashboard()
- else manage(await api('/policies'),s)
+ else await manage(await api('/policies'),s)
 }
-function reviewPage(){
+function reviewPage(settings){
  let current=[],busy=false
  const title=$('#input-title'),category=$('#input-category'),desc=$('#input-desc'),poc=$('#chk-policy-001')
  const sample=[title.value,category.value,desc.value]
- displayHistory=list;$('#panel-history h2').textContent='审核记录 · 本机数据库（导出已加载记录）';const buttons=all('[data-subtab]'),styles=buttons.map(b=>b.className)
+ let demo=false
+ title.value=category.value=desc.value=''
+ $('#vision-note').textContent=settings.vision?'选择后发送至视觉模型 · 仅单条':'仅本地预览 · 未配置视觉模型'
+ $('#panel-history h2').textContent='审核记录 · 导出已加载记录'
+ $('#panel-history h2').insertAdjacentHTML('afterend','<select id="queue-filter" aria-label="历史筛选"><option value="">全部已加载任务</option><option value="pending">待复核</option><option value="diff">人机不一致</option><option value="demo">演示</option></select>')
+ $('#queue-filter').onchange=()=>showRows()
+ function showRows(){
+  const k=$('#queue-filter').value
+  list(rows.filter(r=>!k||(k==='pending'&&r.final_decision==='REVIEW'&&!r.item.poc&&!r.item.demo)||(k==='diff'&&r.disagreement)||(k==='demo'&&(r.item.poc||r.item.demo))),$('#history'))
+ }
+ displayHistory=showRows;const buttons=all('[data-subtab]'),styles=buttons.map(b=>b.className)
  function tab(t){
   buttons.forEach(b=>{const on=b.dataset.subtab===t;b.setAttribute('aria-selected',on);b.className=styles[on?0:1];$('#panel-'+b.dataset.subtab).hidden=!on})
   if(t==='history')loadHistory()
@@ -45,7 +56,7 @@ function reviewPage(){
   $('#phase').textContent=label
  }
  function report(r){
-  state('report',r.errors.length?'异常 · 已转复核':r.item.poc?'模拟测试':'审核完成')
+  state('report',r.errors.length?'异常 · 已转复核':r.data_type==='demo'?'演示审核':'审核完成')
   const f=r.facts
   $('#state-report').innerHTML='<article class="box"><div class="bar">'+badge(r)+'<b>风险等级 · '+esc(r.risk_level)+'</b></div><h4>商品标题</h4><h3>'+esc(r.item.product_title)+'</h3><div class="meta"><div>Market<br><b>US</b></div><div>Category<br><b>'+esc(f.category||'未提取')+'</b></div><div>Brand<br><b>'+esc(f.brand.join('、')||'未提取')+'</b></div></div>'+f.risk_categories.map(t=>'<span class="tag">'+esc(t)+'</span>').join('')+'<p class="muted">'+esc(r.mode)+'</p></article>'+
   '<article class="box"><h3>风险证据与政策溯源</h3><h4>检索语句</h4><p>'+esc(f.search_query)+'</p>'+ (r.hits.map((h,i)=>{
@@ -55,15 +66,16 @@ function reviewPage(){
   const trace=document.createElement('article')
   trace.className='box'
   trace.innerHTML='<small>任务 ID · '+esc(r.task_id)+'<br>规则版本 · '+esc(r.policy_version)+(r.workflow_ms!=null?' · Workflow '+r.workflow_ms:' · 检索 '+r.retrieval_ms)+' ms</small>'+r.errors.map(e=>'<p class="err">'+esc(e.stage+' · '+e.kind+' · '+e.code)+'</p>').join('')
+  trace.innerHTML+='<details open><summary>工作流轨迹 · '+(r.elapsed_ms??'—')+' ms</summary><p>Prompt '+esc(r.prompt_version||'—')+'</p>'+(r.trace||[]).map(x=>'<p><b>'+esc(x.name)+'</b> · '+esc(x.status)+' · '+x.ms+' ms<br>'+esc(x.summary)+'</p>').join('')+'</details>'+(r.visual?'<details open><summary>包装识别与图文校验</summary><pre>'+esc(JSON.stringify(r.visual,null,2))+'</pre></details>':'')
   $('#state-report').prepend(trace)
   feedbackPanel(r)
  }
  function list(arr,el){
-  el.innerHTML=arr.length?arr.map((r,i)=>'<button class="row" data-i="'+i+'"><span>'+esc(r.item.product_title)+(r.item.poc?' · 模拟':'')+(r.errors.length?' · 流程异常':'')+(r.feedback?' · 已反馈 '+esc(r.feedback.decision):'')+'</span>'+badge(r)+'<small>'+new Date(r.time).toLocaleString()+'</small></button>').join(''):'暂无审核记录'
+  el.innerHTML=arr.length?arr.map((r,i)=>'<button class="row" data-i="'+i+'"><span>'+esc(r.item.product_title)+(r.data_type==='demo'?' · 演示':'')+(r.errors.length?' · 流程异常':'')+(r.disagreement?' · 人机不一致':'')+(r.feedback?' · 已反馈 '+esc(r.feedback.decision):'')+'</span>'+badge(r)+'<small>'+new Date(r.time).toLocaleString()+'</small></button>').join(''):'暂无审核记录'
   el.querySelectorAll('button').forEach(b=>b.onclick=()=>{
    if(busy)return
    const r=arr[b.dataset.i],x=r.item
-   title.value=x.product_title;category.value=x.product_category;desc.value=x.product_description;poc.checked=x.poc
+   demo=!!x.demo;title.value=x.product_title;category.value=x.product_category;desc.value=x.product_description;poc.checked=x.poc
    $('#preview').replaceChildren();$('#review-form details').open=false
    current=[r];tab('single');report(r);$('#state-report').scrollIntoView({block:'nearest'})
   })
@@ -94,8 +106,13 @@ function reviewPage(){
   try{
    const quick=$('#review-form details').open&&$('#quick').value.trim()
    items=(batch||quick?parse(batch?$('#queue').value:quick):[{title:title.value,category:category.value,description:desc.value}]).map(x=>({
-    product_title:(x.product_title??x.title).trim(),product_category:(x.product_category??x.category??'').trim(),product_description:(x.product_description??x.description??'').trim(),market:x.market||'US',poc:!batch&&poc.checked
+    product_title:(x.product_title??x.title).trim(),product_category:(x.product_category??x.category??'').trim(),product_description:(x.product_description??x.description??'').trim(),market:x.market||'US',demo:!batch&&!quick&&demo,poc:!batch&&poc.checked
    }))
+   if(!batch&&!quick&&settings.vision&&$('#preview img')){
+    const img=$('#preview img')
+    if(!img.dataset.ready)throw Error()
+    items[0].image=img.src
+   }
    if(!items.length||items.length>50||items.some(x=>!x.product_title||x.market!=='US'))throw Error()
   }catch{return alert('请输入 1–50 件美国站商品，每件需有标题。请检查 JSON 或 CSV 格式。')}
   all('.err').forEach(x=>x.remove());if(batch||items.length>1){batch=true;tab('batch');$('#list').replaceChildren()}
@@ -117,7 +134,9 @@ function reviewPage(){
   busy=false;locks.forEach(b=>b.disabled=false);$('#btn-export-json').disabled=!current.length
   $('#progress').textContent='已完成 '+current.length+' 件 · 失败 '+failed+' 件'
  }
- $('#btn-load-sample').onclick=()=>{[title.value,category.value,desc.value]=sample;poc.checked=true;$('#review-form details').open=false;$('#preview').replaceChildren();state('empty','已载入示例')}
+ $('#btn-load-sample').onclick=()=>{demo=true;[title.value,category.value,desc.value]=sample;poc.checked=true;$('#review-form details').open=false;$('#preview').replaceChildren();state('empty','已载入示例')}
+ $('#btn-load-sample').insertAdjacentHTML('afterend','<button type="button" id="clear-demo">清空并正式审核</button>')
+ $('#clear-demo').onclick=()=>{demo=false;title.value=category.value=desc.value='';poc.checked=false;$('#preview').replaceChildren();$('#review-form details').open=false;state('empty','等待审核')}
  $('#btn-start-review').onclick=()=>run(false)
  $('#bulk').onclick=()=>run(true)
  $('#import').onclick=()=>$('#csv').click()
@@ -125,7 +144,7 @@ function reviewPage(){
  $('#btn-export-json').onclick=()=>download($('#panel-history').hidden?current:rows)
  function photo(f){
   if(!f||!['image/png','image/jpeg'].includes(f.type)||f.size>5242880)return alert('请选择 5 MB 以内的 JPG 或 PNG')
-  const img=new Image();img.src=URL.createObjectURL(f);img.onload=()=>URL.revokeObjectURL(img.src)
+  const img=new Image(),reader=new FileReader();reader.onload=()=>{img.src=reader.result;img.dataset.ready='yes'};reader.readAsDataURL(f)
   const clear=document.createElement('button');clear.type='button';clear.textContent='移除图片';clear.onclick=()=>$('#preview').replaceChildren()
   $('#preview').replaceChildren(img,clear)
  }
@@ -134,24 +153,29 @@ function reviewPage(){
  $('#drop').ondrop=e=>{e.preventDefault();photo(e.dataTransfer.files[0])}
  tab('single')
 }
-function manage(data,s){
+async function manage(data,s){
  const kb=page===1
- let rules=kb?data.filter(h=>!h.mock):data.concat(JSON.parse(sessionStorage.drafts||'[]'))
+ let rules=kb?data.filter(h=>!h.mock):(await api('/strategies')).concat(data)
  $('#manage').innerHTML=(kb?'<div class="pair"><article class="box"><h3><span class="material-symbols-outlined">folder_data</span> 本地政策规则库</h3><p>已加载 '+rules.length+' 份正式政策 · 规则版本校验</p></article><article class="box"><h3><span class="material-symbols-outlined">cloud</span> Dify 云端 RAG 知识库</h3><p>'+esc(s.dify)+' · 通过下方检索测试验证连接</p></article></div>':'')+
  '<div class="bar filters"><select id="filter"><option value="">全部风险类别</option>'+[...new Set(rules.map(h=>h.domain))].map(d=>'<option>'+esc(d)+'</option>').join('')+'</select><input id="search" placeholder="搜索编号或政策内容">'+(kb?'<a class="primary" target="_blank" rel="noopener" href="https://cloud.dify.ai/datasets">在 Dify 管理文档 ↗</a>':'<button class="primary" id="draft">＋ 新建治理规则</button>')+'</div><div class="split"><article class="box"><h2>'+(kb?'政策文件列表':'治理规则列表')+'</h2><div id="catalog"></div></article><article class="box" id="detail"></article></div>'+
  (kb?'<article class="box"><h2>政策检索测试 (Retrieval Test)</h2><form class="bar" id="retr"><input required maxlength="500" placeholder="输入政策关键词，例如 营养补充剂 类目准入"><button class="primary">检索测试</button></form><div id="matches"></div></article>':'')
  function render(){
   const list=rules.filter(h=>(!$('#filter').value||h.domain===$('#filter').value)&&(h.id+h.domain+h.policy).toLowerCase().includes($('#search').value.toLowerCase()))
-  $('#catalog').innerHTML=list.map(h=>'<button class="row"><b>'+esc(h.id)+(kb?'.md':'')+'</b><span>'+esc(kb?h.domain:h.policy)+'</span><small>'+(h.draft?'草稿':h.mock?'模拟':'US · 已启用')+'</small></button>').join('')||'无匹配规则'
+  $('#catalog').innerHTML=list.map(h=>'<button class="row"><b>'+esc(h.id)+(kb?'.md':'')+'</b><span>'+esc(kb?h.domain:h.policy)+'</span><small>'+(h.status?esc(h.status):h.mock?'模拟':'US · 已启用')+'</small></button>').join('')||'无匹配规则'
   $('#detail').textContent='请选择规则'
   all('#catalog button').forEach((b,i)=>b.onclick=()=>{
    all('#catalog button').forEach(a=>a.classList.toggle('active',a===b))
    $('#detail').innerHTML=policy(list[i])+'<p><button class="outline">导出规则 JSON</button></p>'
    $('#detail button').onclick=()=>download(list[i],'rule')
+   if(list[i].history)strategyControls(list[i])
   })
   $('#catalog button')?.click()
  }
  $('#search').oninput=$('#filter').onchange=render;render()
+ if(kb){
+  $('#manage .pair article:last-child').insertAdjacentHTML('beforeend','<button id="probe" class="outline">验证云端召回</button>')
+  $('#probe').onclick=async e=>{const b=e.currentTarget;b.textContent='检测中…';try{b.textContent=(await api('/probe')).ok?'已召回 RS-01':'未验证通过'}catch{b.textContent='连接失败'}}
+ }
  if(kb)$('#retr').onsubmit=async e=>{
   e.preventDefault();const m=$('#matches');m.textContent='正在检索…'
   try{
@@ -159,25 +183,50 @@ function manage(data,s){
    m.innerHTML=esc(r.source)+' · '+r.hits.length+' 条'+r.hits.map(h=>'<details><summary>'+esc(h.id+' · '+h.domain)+' '+(h.score!=null?Number(h.score).toFixed(3):'')+'</summary>'+policy(h)+'</details>').join('')
   }catch{m.textContent='检索失败，请检查 Dify 连接和规则版本。'}
  }
- else $('#draft').onclick=()=>{
-  $('#detail').innerHTML='<form id="edit"><h2>新建规则草稿</h2><p>仅保存在此标签页，不参与审核。</p>'+Object.entries({domain:'风险类别',...fields}).map(([k,t])=>'<label>'+t+'<textarea name="'+k+'" rows="2" required></textarea></label>').join('')+'<button class="primary">保存草稿</button></form>'
-  $('#edit').onsubmit=e=>{
-   e.preventDefault();rules.unshift({...Object.fromEntries(new FormData(e.target)),draft:true,mock:true,id:'DRAFT-'+Date.now()})
-   sessionStorage.drafts=JSON.stringify(rules.filter(h=>h.draft))
-   $('#filter').value=$('#search').value='';render()
-  }
+ else $('#draft').onclick=()=>editRule()
+}
+function strategyControls(h){
+ const panel=$('#detail')
+ const div=document.createElement('div')
+ panel.append(div)
+ div.innerHTML='<p>'+esc(h.status)+' · v'+h.version+' · 关键词 '+esc(h.keyword)+'</p><p>当前生效版本 '+(h.live?'v'+h.live.version:'无')+'</p><input placeholder="操作人" id="actor"><input placeholder="变更原因" id="why"><p id="actions"></p><details><summary>变更历史</summary>'+h.history.map(e=>'<p>v'+e.version+' · '+esc(e.status+' · '+e.actor+' · '+e.reason+' · '+e.created)+'</p>'+(e.status==='Published'?'<button class="outline" data-back="'+e.version+'">恢复为草稿</button>':'')).join('')+'</details>'
+ async function change(op,params={}){
+  try{
+   await api('/strategies',{id:h.id,version:h.version,actor:$('#actor').value,reason:$('#why').value,op,...params})
+   location.reload()
+  }catch{alert('请检查操作人、原因、版本及测试文本是否命中关键词。')}
+ }
+ function action(text,fn){
+  const b=document.createElement('button');b.className='outline';b.textContent=text;b.onclick=fn;$('#actions').append(b)
+ }
+ action('调整草稿',()=>editRule(h))
+ if(h.status==='Draft'){
+  $('#actions').insertAdjacentHTML('beforebegin','<input id="test-input" placeholder="包含关键词的测试商品">')
+  action('测试并送审',()=>change('test',{input:$('#test-input').value}))
+ }
+ if(h.status==='Pending Review')action('审核并发布',()=>{if(confirm('发布后匹配商品将进入人工复核。确认发布？'))change('publish')})
+ if(h.live)action('停用',()=>change('disable'))
+ all('[data-back]').forEach(b=>b.onclick=()=>change('rollback',{target:Number(b.dataset.back)}))
+}
+function editRule(h={}){
+ $('#detail').innerHTML='<form id="edit"><h2>本地补充策略 · TikTok Shop US</h2><p>按关键词触发人工复核。通过测试并审核发布后生效，不修改云端政策。</p>'+Object.entries({domain:'风险类别',keyword:'命中关键词',url:'来源 HTTPS 链接',...fields,actor:'操作人',reason:'变更原因'}).map(([k,t])=>'<label>'+t+'<textarea name="'+k+'" rows="2" required>'+esc(['actor','reason'].includes(k)?'':h[k])+'</textarea></label>').join('')+'<button class="primary">保存草稿</button></form>'
+ $('#edit').onsubmit=async e=>{
+  e.preventDefault()
+  try{await api('/strategies',{...Object.fromEntries(new FormData(e.target)),id:h.id,version:h.version,op:'edit'});location.reload()}catch{alert('请检查来源链接、填写内容和版本。')}
  }
 }
 async function dashboard(){
  const [a,run]=await Promise.all([api('/analytics'),api('/evaluation')])
  const pct=(n,d)=>d?(100*n/d).toFixed(1)+'%':'—'
  const distribution=(title,list)=>'<article class="box"><h3>'+title+'</h3>'+ (list.map(v=>'<p>'+esc(v.label)+' · '+v.n+' 件</p><progress style="width:100%;accent-color:#0f766e" max="'+a.total+'" value="'+v.n+'"></progress>').join('')||'<p class="muted">暂无已记录数据</p>')+'</article>'
- $('#actual').innerHTML='<div class="bar"><h2>业务审核统计</h2><button class="outline" id="refresh">刷新统计</button></div><div class="stats">'+[['累计审核任务',a.total],['人工复核率',pct(a.manual,a.total)],['风险命中率',pct(a.risk,a.total)],['审核失败率',pct(a.failed,a.total)]].map(([k,v])=>'<div>'+k+'<b>'+v+'</b></div>').join('')+'</div><p>建议复核 '+a.manual+' 件 · 已反馈 '+a.labeled+' 件 · 确认风险 '+a.risk+' 件 · 流程异常 '+a.failed+' 件</p><p class="muted">按正式任务计数，排除 '+a.mock+' 条模拟测试。复核率按原始 REVIEW 计算，风险仅计通过证据校验的 CONFIRMED，失败指模型、检索或校验异常。各项可重叠。</p>'
+ $('#actual').innerHTML='<div class="bar"><h2>业务审核统计</h2><button class="outline" id="refresh">刷新统计</button></div><div class="stats">'+[['累计审核任务',a.total],['人工复核率',pct(a.manual,a.total)],['风险命中率',pct(a.risk,a.total)],['审核失败率',pct(a.failed,a.total)]].map(([k,v])=>'<div>'+k+'<b>'+v+'</b></div>').join('')+'</div><p>建议复核 '+a.manual+' 件 · 已反馈 '+a.labeled+' 件 · 模型风险命中 '+a.risk+' 件 · 流程异常 '+a.failed+' 件</p><p class="muted">按正式任务计数，排除 '+a.mock+' 条演示或模拟任务。复核率按原始 REVIEW 计算，风险仅计通过证据校验的 CONFIRMED，失败指模型、检索或校验异常。各项可重叠。</p>'
  $('#refresh').onclick=()=>location.reload()
+ $('#actual').insertAdjacentHTML('beforeend','<p>待复核 '+a.pending+' 件 · 人机分歧 '+a.conflicts+' 件 · 平均审核 '+(a.elapsed==null?'—':Math.round(a.elapsed)+' ms')+'</p>')
+ $('#distribution').insertAdjacentHTML('afterend','<article class="box"><h2>系统运行</h2><p>平均检索耗时 '+(a.retrieval==null?'—':Math.round(a.retrieval)+' ms')+' · 本次启动后审核请求 '+a.health.requests+' 次 · HTTP 失败 '+a.health.failed+' 次（含写入失败 '+a.health.writesFailed+' 次）</p></article>')
  $('#distribution').innerHTML=distribution('风险类别 · 按任务去重',a.categories)+distribution('市场风险分布',a.markets)+distribution('政策召回 · 含待核实候选',a.policies)
  const m=run?.result
  const fmt=x=>Number.isFinite(x)?(x*100).toFixed(1)+'%':'—'
- const metrics={precision:'Precision',recall:'Recall',accuracy:'Accuracy',f1:'F1',fpr:'误报率',fnr:'漏报率',exact:'三分类一致率'}
+ const metrics={policyRecall:'政策召回命中率',reviewRate:'建议复核率',precision:'Precision',recall:'Recall',accuracy:'Accuracy',f1:'F1',fpr:'误报率',fnr:'漏报率',exact:'三分类一致率'}
  const template={dataset:'',model:'',policy_version:'',samples:[{id:'001',title:'',category:'',description:'',expected:'',predicted:''}]}
  const box=$('#evaluation')
  box.innerHTML='<div class="bar"><h2>离线评测 · 导入已标注预测</h2><button id="template" class="outline">下载 JSON 模板</button></div>'+
@@ -199,7 +248,7 @@ async function dashboard(){
      note.textContent='正在预测 '+(i+1)+' / '+payload.samples.length+'。异常时整轮不计分。'
      const r=await api('/evaluation/predict',{title:x.title,category:x.category,description:x.description})
      if(i&&(payload.model!==r.model||payload.policy_version!==r.policy_version))throw Error('版本变化，请重新评测')
-     payload.model=r.model;payload.policy_version=r.policy_version;x.predicted=r.predicted
+     payload.model=r.model;payload.policy_version=r.policy_version;x.predicted=r.predicted;x.got=r.got
     }
    }
    await api('/evaluation',{...payload,human_labeled:true})
@@ -217,7 +266,7 @@ async function loadHistory(offset=0){
  try{
   const next=await api('/history?offset='+offset)
   rows=offset?rows.concat(next):next
-  displayHistory(rows,el)
+  displayHistory()
   if(next.length===50){
    const more=document.createElement('button')
    more.className='outline';more.textContent='加载更早记录';more.onclick=()=>{more.disabled=true;loadHistory(rows.length)}
@@ -231,12 +280,13 @@ function feedbackPanel(r){
  box.className='box'
  $('#state-report').append(box)
  function draw(){
-  box.innerHTML='<h3>人工复核</h3><p>仅记录复核意见，不会执行平台操作。</p>'+(r.feedback?'<p class="quote">最近反馈 · '+esc(r.feedback.decision)+' · '+esc(r.feedback.reason)+'</p>':'')+'<form id="feedback"><select aria-label="人工结论" required><option value="">选择人工结论</option><option value="PASS">通过</option><option value="REVIEW">补充材料</option><option value="BLOCK">拦截</option></select><textarea aria-label="复核理由" required maxlength="2000" style="width:100%;margin:12px 0" placeholder="填写复核理由或需要补充的证据"></textarea><button class="primary">保存反馈</button><p role="status"></p></form>'
+  box.innerHTML='<h3>人工复核</h3><p>原始建议 '+esc(r.decision)+' · 人工结论 '+esc(r.feedback?.decision||'暂无')+' · 当前处理 '+esc(r.feedback?.decision||r.decision)+'</p><p>仅记录复核意见，不会执行平台操作。</p>'+(r.feedback?'<p class="quote">最近反馈 · '+esc(r.feedback.decision)+' · '+esc(r.feedback.reason)+'</p>':'')+'<form id="feedback"><select aria-label="人工结论" required><option value="">选择人工结论</option><option value="PASS">通过</option><option value="REVIEW">补充材料</option><option value="BLOCK">拦截</option></select><textarea aria-label="复核理由" required maxlength="2000" style="width:100%;margin:12px 0" placeholder="填写复核理由或需要补充的证据"></textarea><button class="primary">保存反馈</button><p role="status"></p></form>'
   box.querySelector('form').onsubmit=async e=>{
    e.preventDefault()
    const btn=box.querySelector('button');btn.disabled=true
    try{
     r.feedback=await api('/feedback',{task_id:r.task_id,decision:box.querySelector('select').value,reason:box.querySelector('textarea').value})
+    r.final_decision=r.human_decision=r.feedback.decision;r.disagreement=r.decision!==r.final_decision
     draw()
    }catch{btn.disabled=false;box.querySelector('[role=status]').textContent='保存失败，请检查复核理由和服务状态。'}
   }

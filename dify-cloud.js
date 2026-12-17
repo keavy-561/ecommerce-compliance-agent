@@ -1,6 +1,8 @@
 const {rules}=require('./workflow')
 const id=process.env.DIFY_DATASET_ID?.trim(),key=process.env.DIFY_API_KEY?.trim()
-const app=process.env.DIFY_WORKFLOW_KEY?.trim()
+const candidate=process.env.DIFY_WORKFLOW_KEY?.trim()
+const app=candidate?.startsWith('sk-')?null:candidate
+const threshold=process.env.DIFY_THRESHOLD?.trim()?Number(process.env.DIFY_THRESHOLD):null
 const state=!id&&!key?'未配置':key&&/^[a-zA-Z0-9_-]+$/.test(id||'')?'已配置':'配置不完整'
 const normalize=s=>s.replace(/[\s*#]/g,'')
 const invalid=()=>{throw Error('政策版本或分段不匹配')}
@@ -56,7 +58,8 @@ async function verify(records,input){
 }
 async function retrieve(query,input,k=topK,rank=rerank){
  if(state!=='已配置'||!Number.isInteger(k)||k<1||k>10)throw Error('配置不完整')
- const retrieval_model={search_method:'hybrid_search',reranking_enable:rank,top_k:k,score_threshold_enabled:false}
+ if(threshold!==null&&(!Number.isFinite(threshold)||threshold<0||threshold>1))throw Error('配置不完整')
+ const retrieval_model={search_method:'hybrid_search',reranking_enable:rank,top_k:k,score_threshold_enabled:threshold!==null,...(threshold!==null?{score_threshold:threshold}:{})}
  if(rank)Object.assign(retrieval_model,{reranking_mode:'reranking_model',reranking_model:{reranking_provider_name:'langgenius/tongyi/tongyi',reranking_model_name:'qwen3-rerank'}})
  const {records}=await request('datasets/'+id+'/retrieve',key,{query,retrieval_model})
  return verify(records?.slice(0,k),input)
@@ -77,10 +80,10 @@ async function run(inputs,input,task){
  })
  return {run_id:r.workflow_run_id,facts:parse(o.facts),judgement:parse(o.judgement),hits:await verify(records,input)}
 }
-module.exports={state,retrieve,workflow:!!app,run,topK,rerank}
+module.exports={threshold,invalidWorkflow:!!candidate&&!app,state,retrieve,workflow:!!app,run,topK,rerank}
 if(require.main===module)(async()=>{
  const cases=[['广告功效 广告举证','AD-01'],['商标假冒 授权','IP-01'],['营养补充剂 类目准入','RS-01'],['电子烟 烟草 禁售','RS-02']]
- if(!process.argv.includes('--compare'))return console.log('匹配政策',(await retrieve(cases[2][0],'')).map(h=>h.id))
+ if(!process.argv.includes('--compare')){const got=(await retrieve(cases[2][0],'')).map(h=>h.id);if(!got.includes('RS-01'))throw Error('未召回预期规则 RS-01');return console.log('匹配政策',got)}
  for(const [k,rank] of [[3,false],[5,false],[3,true],[5,true]]){
   let correct=0,extra=0,first=0,errors=0
   for(const [q,want] of cases)try{
