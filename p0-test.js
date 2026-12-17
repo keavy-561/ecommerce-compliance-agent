@@ -37,6 +37,13 @@ async function test(){
  const r=await review('vape')
  assert.equal(r.workflow_run_id,'wr')
  assert.equal(r.decision,'BLOCK')
+ judgement.findings[0].evidence=['product_title=vape','market=US']
+ assert.deepEqual((await review('vape')).findings[0].evidence,['vape'])
+ for(const bad of ['market=US','market=CA','product_category=vape','product_title=fake','product_title=']){
+  judgement.findings[0].evidence=[bad]
+  assert.equal((await review('vape')).decision,'REVIEW')
+ }
+ judgement.findings[0].evidence=['vape']
  for(const decision of ['BLOCK','REVIEW']){
   prefix=decision.toLowerCase()+'_'
   judgement.decision=decision

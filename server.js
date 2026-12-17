@@ -124,8 +124,19 @@ async function review(data){
  const findings=hits.map(h=>{
  const f=out.findings.find(x=>x.policy_id===h.id)
  check(f&&f.policy_basis.trim()===h.policy&&['CLEAR','UNCERTAIN','CONFIRMED'].includes(f.status)&&[f.guidance_analysis,f.violation_analysis,f.exception_analysis].every(valid))
- check(Array.isArray(f.evidence)&&f.evidence.every(x=>valid(x)&&input.includes(x)))
- return {policy_id:h.id,policy_basis:h.policy,risk_category:h.domain,status:f.status,evidence:f.evidence,guidance_analysis:f.guidance_analysis,violation_analysis:f.violation_analysis,exception_analysis:f.exception_analysis}
+ const fields={product_title,product_description,product_category}
+ const evidence=f.evidence.map(x=>{
+   if(/^market\s*[:：=]/.test(x)){
+     check(x.replace(/^market\s*[:：=]/,'').trim()===market)
+     return null
+   }
+   const label=/^(product_title|product_description|product_category)\s*[:：=]\s*([\s\S]*)$/.exec(x)
+   if(!label){check(valid(x)&&input.includes(x));return x}
+   const quote=label[2].trim()
+   check(quote&&fields[label[1]].includes(quote))
+   return quote
+ }).filter(x=>x!==null)
+ return {policy_id:h.id,policy_basis:h.policy,risk_category:h.domain,status:f.status,evidence,guidance_analysis:f.guidance_analysis,violation_analysis:f.violation_analysis,exception_analysis:f.exception_analysis}
  })
  const safe=out.decision==='REVIEW'||(!hits.some(h=>h.mock)&&findings.every(f=>f.evidence.length&&f.status!=='UNCERTAIN')&&(
  out.decision==='PASS'&&out.risk_level==='LOW'&&findings.every(f=>f.status==='CLEAR')||
