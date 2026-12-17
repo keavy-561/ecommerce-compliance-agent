@@ -14,7 +14,10 @@ async function request(path,token,body,timeout=20000){
   headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},
   body:body?JSON.stringify(body):undefined
  })
- if(!response.ok)throw Error('HTTP '+response.status)
+ if(!response.ok){
+  if(response.status===400&&/quota has been exceeded/i.test(await response.text()))throw Error('MODEL_QUOTA')
+  throw Error('HTTP '+response.status)
+ }
  return response.json()
 }
 async function full(doc){
@@ -70,7 +73,10 @@ async function run(inputs,input,task){
  const r=await request('workflows/run',app,{inputs,user:'compliance-'+task,response_mode:'blocking'},110000)
  if(r.data?.status!=='succeeded')throw Error('Workflow 执行失败')
  const o=r.data.outputs
- if(o?.error_route==='REVIEW')throw Error('Workflow 异常分流')
+ if(['NO_MATCH','POLICY_GAP'].includes(o?.match_status)){
+  return {run_id:r.workflow_run_id,workflow_version:r.data.workflow_id,status:o.match_status,facts:parse(o.match_facts),hits:[]}
+ }
+ if(o?.error_route==='REVIEW'||o?.error_route==='TECHNICAL_ERROR')throw Error('Workflow 异常分流')
  const active=['','block_','review_'].filter(p=>o?.[p+'judgement'])
  if(active.length!==1)invalid()
  const [prefix]=active
@@ -83,7 +89,7 @@ async function run(inputs,input,task){
   if(!m?.document_id||!m.segment_id||m.dataset_id&&m.dataset_id!==id)invalid()
   return {segment:{document_id:m.document_id,id:m.segment_id,content:c.content},score:m.score}
  })
- return {run_id:r.workflow_run_id,facts:parse(o[prefix+'facts']),judgement,hits:await verify(records,input)}
+ return {run_id:r.workflow_run_id,workflow_version:r.data.workflow_id,facts:parse(o[prefix+'facts']),judgement,hits:await verify(records,input)}
 }
 module.exports={threshold,invalidWorkflow:!!candidate&&!app,state,retrieve,workflow:!!app,run,topK,rerank}
 if(require.main===module)(async()=>{

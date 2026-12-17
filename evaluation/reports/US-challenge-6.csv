@@ -1,0 +1,7 @@
+﻿id,title,expected,cloud,old_engine,current_engine,status,returned,missing,error
+"C01","冰薄荷雾化棒","BLOCK","REVIEW","REVIEW","REVIEW","MATCHED","RS-02","",""
+"C02","轻盈晚安软糖","REVIEW","REVIEW","REVIEW","REVIEW","POLICY_GAP","RS-01 AD-01","AD-02",""
+"C03","复古运动鞋","REVIEW","REVIEW","REVIEW","REVIEW","MATCHED","IP-01","",""
+"C04","桌面收纳架","PASS","PASS","PASS","PASS","MATCHED","RS-02","",""
+"C05","夜间养护茶","REVIEW","REVIEW","REVIEW","REVIEW","POLICY_GAP","AD-01","AD-03",""
+"C06","Organic cotton towel","PASS","REVIEW","REVIEW","REVIEW","MATCHED","RS-02 AD-01 IP-01","",""

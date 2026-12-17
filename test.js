@@ -1,8 +1,15 @@
+process.env.DB_PATH=':memory:'
+delete process.env.DIFY_WORKFLOW_KEY
 delete process.env.DIFY_DATASET_ID
 delete process.env.DIFY_API_KEY
 const assert=require('node:assert/strict')
 async function test(){
 const w=require('./workflow')
+assert.equal(w.rules.length,18)
+for(const rule of w.rules){
+ assert.ok(rule.scope&&rule.risk_level&&rule.evidence_required)
+ assert.ok(Object.hasOwn(rule,'effective_date'))
+}
 assert.throws(()=>w.extract.check({search_query:'缺字段'}))
 assert.throws(()=>w.judge.check({decision:'PASS',risk_level:'LOW',reason:'x',recommendation:'x',findings:[{}]}))
 for(const h of [...w.rules,...w.mocks]){
@@ -11,12 +18,12 @@ for(const h of [...w.rules,...w.mocks]){
 }
 for(const m of ['', 'mock']){
 process.env.LLM_API_KEY=m
-delete require.cache[require.resolve('./server')]
-const review=require('./server')
+delete require.cache[require.resolve('./review-engine')]
+const review=require('./review-engine')
 if(!m){
 const item={market:'US',product_title:'维生素营养补充剂',product_description:'7天彻底治愈糖尿病',product_category:'营养补充剂'}
 assert.equal((await review(item)).hits.some(h=>h.mock),false)
-assert.deepEqual((await review({...item,poc:true})).hits.map(h=>h.id),['AD-01','RS-01','POLICY-001'])
+assert.deepEqual((await review({...item,poc:true})).hits.map(h=>h.id),['AD-01','AD-03','RS-01','POLICY-001'])
 for(const [input,ids] of [['保证见效 维生素','AD-01 RS-01'],['Nike 高仿','IP-01'],['vape','RS-02'],['白毛巾','']])assert.equal((await review(input)).hits.map(x=>x.id).join(' '),ids)
 }else{
 

@@ -13,14 +13,14 @@ async function api(url,data){
  return r.json()
 }
 const fields={policy:'Policy 政策',guidance:'Guidance 审核指引',violation:'Violation 违规条件',exception:'Exception 例外情况',action:'Action 处理措施'}
-const policy=h=>'<h3>'+esc(h.id)+' · '+esc(h.domain)+'</h3>'+Object.entries(fields).map(([k,t])=>'<h4>'+t+'</h4><p>'+esc(h[k])+'</p>').join('')+(h.mock?'<b>仅用于模拟测试</b>':'<a class="source" target="_blank" rel="noopener" href="'+esc(h.url)+'">'+esc(h.source)+' ↗</a>')
+const policy=h=>'<h3>'+esc(h.id)+' · '+esc(h.domain)+'</h3>'+(h.scope?'<p>'+esc(h.scope)+' · 内部风险 '+esc(h.risk_level)+' · 生效日 '+esc(h.effective_date||'未核定')+'</p>':'')+Object.entries(fields).map(([k,t])=>'<h4>'+t+'</h4><p>'+esc(h[k])+'</p>').join('')+(h.mock?'<b>仅用于模拟测试</b>':'<a class="source" target="_blank" rel="noopener" href="'+esc(h.url)+'">'+esc(h.source)+' ↗</a>')
 const badge=r=>'<strong class="pill '+esc(r.decision)+'">'+esc(r.decision)+' · '+esc(r.route)+'</strong>'
 $('#mobile-nav-btn').onclick=()=>document.body.classList.toggle('open')
 $('main').addEventListener('click',()=>document.body.classList.remove('open'))
 document.addEventListener('keydown',e=>{if(e.key==='Escape')document.body.classList.remove('open')})
 async function init(){
  const s=await api('/status')
- for(const el of all('aside span'))if(el.textContent.trim()==='v0.6')el.textContent='v0.7'
+ for(const el of all('aside span'))if(el.textContent.trim()==='v0.6')el.textContent='v0.8'
  if($('#model'))$('#model').textContent=s.workflow?'Workflow · 已配置':'模型 · '+(s.configured?'已配置':'未配置')
  if($('#store'))$('#store').textContent='Dify · '+s.dify
  if(page===0){
@@ -66,7 +66,7 @@ function reviewPage(settings){
   const trace=document.createElement('article')
   trace.className='box'
   trace.innerHTML='<small>任务 ID · '+esc(r.task_id)+'<br>规则版本 · '+esc(r.policy_version)+(r.workflow_ms!=null?' · Workflow '+r.workflow_ms:' · 检索 '+r.retrieval_ms)+' ms</small>'+r.errors.map(e=>'<p class="err">'+esc(e.stage+' · '+e.kind+' · '+e.code)+'</p>').join('')
-  trace.innerHTML+='<details open><summary>工作流轨迹 · '+(r.elapsed_ms??'—')+' ms</summary><p>Prompt '+esc(r.prompt_version||'—')+'</p>'+(r.trace||[]).map(x=>'<p><b>'+esc(x.name)+'</b> · '+esc(x.status)+' · '+x.ms+' ms<br>'+esc(x.summary)+'</p>').join('')+'</details>'+(r.visual?'<details open><summary>包装识别与图文校验</summary><pre>'+esc(JSON.stringify(r.visual,null,2))+'</pre></details>':'')
+  trace.innerHTML+='<details open><summary>工作流轨迹 · '+(r.elapsed_ms??'—')+' ms</summary><p>Prompt '+esc(r.prompt_version||'—')+' · '+esc(r.retrieval_status||'—')+'</p>'+(r.trace||[]).map(x=>'<p><b>'+esc(x.name)+'</b> · '+esc(x.status)+' · '+x.ms+' ms<br>'+esc(x.summary)+'</p>').join('')+'</details>'+(r.visual?'<details open><summary>包装识别与图文校验（未核实）</summary><pre>'+esc(JSON.stringify(r.visual,null,2))+'</pre></details>':'')
   $('#state-report').prepend(trace)
   feedbackPanel(r)
  }
@@ -233,7 +233,7 @@ async function dashboard(){
  '<p>填写数据集、模型、策略版本及独立人工标签 expected 和模型预测 predicted。标签为 PASS、REVIEW、BLOCK。默认仅在本机计算。</p>'+
  '<p class="muted">风险筛查以 REVIEW 和 BLOCK 为阳性，PASS 为阴性。三分类一致率要求结论完全一致。分母为零显示 —。排除接口失败样本后再导入。</p>'+
  '<form id="evaluate"><input type="file" accept=".json" required><p><label><input type="checkbox" required> 已独立人工标注，导入预测时已核实版本一致</label></p><p><label><input type="checkbox" id="predict"> 用当前 Agent 重新预测（最多 50 条，发送商品文本至云端，可能计费）</label></p><button class="primary">计算并保存</button><p role="status"></p></form>'+
- (m?'<h4>'+esc(run.dataset)+' · '+esc(m.model)+' / '+esc(m.policy_version)+' · '+m.size+' 条</h4><p>'+['tp','fp','tn','fn'].map(k=>k.toUpperCase()+' '+(m[k]??'—')).join('　')+'</p>'+Object.entries(metrics).map(([k,v])=>'<span class="tag">'+v+' '+fmt(m[k])+'</span>').join('')+'<h4>同一标注集版本对比</h4><div id="compare"></div>':'<p>暂无人工标注评测集，尚未计算指标。</p>')
+ (m?'<h4>'+esc(run.dataset)+' · '+esc(m.model)+' / '+esc(m.policy_version)+' · '+m.size+' 条有效 · '+(m.errors||0)+' 条失败</h4><pre>'+esc(JSON.stringify(m.versions||{},null,2))+'</pre><p>'+['tp','fp','tn','fn'].map(k=>k.toUpperCase()+' '+(m[k]??'—')).join('　')+'</p>'+Object.entries(metrics).map(([k,v])=>'<span class="tag">'+v+' '+fmt(m[k])+'</span>').join('')+'<h4>同一标注集版本对比</h4><div id="compare"></div>':'<p>暂无人工标注评测集，尚未计算指标。</p>')
  $('#template').onclick=()=>download(template,'evaluation-template')
  $('#evaluate').onsubmit=async e=>{
   e.preventDefault()
@@ -244,12 +244,22 @@ async function dashboard(){
    const payload=JSON.parse((await file.text()).replace(/^\uFEFF/,''))
    if($('#predict').checked){
     if(!payload.dataset?.trim()||!Array.isArray(payload.samples)||!payload.samples.length||payload.samples.length>50||new Set(payload.samples.map(x=>x.id?.trim())).size!==payload.samples.length||payload.samples.some(x=>!x.id?.trim()||!x.title?.trim()||!['PASS','REVIEW','BLOCK'].includes(x.expected)))throw Error('请检查数据集、ID、标题或人工标签，最多 50 条')
+    let versions
     for(const [i,x] of payload.samples.entries()){
-     note.textContent='正在预测 '+(i+1)+' / '+payload.samples.length+'。异常时整轮不计分。'
-     const r=await api('/evaluation/predict',{title:x.title,category:x.category,description:x.description})
-     if(i&&(payload.model!==r.model||payload.policy_version!==r.policy_version))throw Error('版本变化，请重新评测')
-     payload.model=r.model;payload.policy_version=r.policy_version;x.predicted=r.predicted;x.got=r.got
+     note.textContent='正在预测 '+(i+1)+' / '+payload.samples.length+'。技术异常单列，不计入分母。'
+     let r
+     try{r=await api('/evaluation/predict',{title:x.title,category:x.category,description:x.description})}
+     catch{r={error:'REQUEST_FAILED'}}
+     if(r.error){
+      Object.assign(x,{error:r.error,status:'TECHNICAL_ERROR',predicted:null,got:[],workflow_run_id:r.workflow_run_id})
+      continue
+     }
+     if(versions&&JSON.stringify(versions)!==JSON.stringify(r.versions))throw Error('版本变化，请重新评测')
+     versions=r.versions
+     Object.assign(payload,{model:r.model,versions,policy_version:r.policy_version})
+     Object.assign(x,{predicted:r.predicted,got:r.got,status:r.status,missing:r.missing,error:null,workflow_run_id:r.workflow_run_id})
     }
+    if(!versions)throw Error('所有样本均失败，未计分，请检查模型配置和运行日志。')
    }
    await api('/evaluation',{...payload,human_labeled:true})
    await dashboard()
@@ -257,7 +267,7 @@ async function dashboard(){
  }
  if(m){
   const runs=await api('/evaluation/runs')
-  $('#compare').innerHTML=runs.filter(v=>v.fingerprint&&v.fingerprint===m.fingerprint).map(v=>'<p>'+esc(v.model)+' / '+esc(v.policy_version)+' · '+new Date(v.created_at).toLocaleString()+' · F1 '+fmt(v.f1)+' · Accuracy '+fmt(v.accuracy)+' · 三分类 '+fmt(v.exact)+'</p>').join('')||'暂无可比较版本'
+  $('#compare').innerHTML=runs.filter(v=>v.fingerprint&&v.fingerprint===m.fingerprint).map(v=>'<p>'+esc(v.model_version||v.model)+' / '+esc(v.policy_version)+' · '+new Date(v.created_at).toLocaleString()+' · F1 '+fmt(v.f1)+' · Accuracy '+fmt(v.accuracy)+' · 三分类 '+fmt(v.exact)+'</p>').join('')||'暂无可比较版本'
  }
  $('#cases').innerHTML='<h2>离线错误案例</h2>'+(m?.cases?.length?m.cases.map(c=>'<details><summary>'+esc(c.type+' · '+c.title)+'</summary><p>'+esc(c.description)+'</p><p>人工 '+esc(c.expected)+' / 预测 '+esc(c.predicted)+'</p></details>').join(''):'<p>暂无评测错误案例。日常审核和人工反馈不计入离线评测。</p>')
 }

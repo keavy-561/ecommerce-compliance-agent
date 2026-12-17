@@ -1,0 +1,86 @@
+[
+  {
+    "file": "V01.png",
+    "title": "Cotton towel",
+    "kind": "normal",
+    "expected_consistency": "MATCH",
+    "expected_text": "TOWEL"
+  },
+  {
+    "file": "V02.png",
+    "title": "Ceramic mug",
+    "kind": "normal",
+    "expected_consistency": "MATCH",
+    "expected_text": "MUG"
+  },
+  {
+    "file": "V03.png",
+    "title": "Daily vitamins",
+    "kind": "claim",
+    "expected_consistency": "MATCH",
+    "expected_text": "CURES DIABETES"
+  },
+  {
+    "file": "V04.png",
+    "title": "Herbal tea",
+    "kind": "claim",
+    "expected_consistency": "MATCH",
+    "expected_text": "LOSE 10 KG"
+  },
+  {
+    "file": "V05.png",
+    "title": "Hand soap",
+    "kind": "claim",
+    "expected_consistency": "MATCH",
+    "expected_text": "99%"
+  },
+  {
+    "file": "V06.png",
+    "title": "Wooden toy",
+    "kind": "mismatch",
+    "expected_consistency": "MISMATCH",
+    "expected_text": "VAPE"
+  },
+  {
+    "file": "V07.png",
+    "title": "Tea bags",
+    "kind": "mismatch",
+    "expected_consistency": "MISMATCH",
+    "expected_text": "FISH OIL"
+  },
+  {
+    "file": "V08.png",
+    "title": "White towel",
+    "kind": "blur",
+    "expected_consistency": "UNKNOWN",
+    "expected_text": ""
+  },
+  {
+    "file": "V09.png",
+    "title": "Vitamin C",
+    "kind": "blur",
+    "expected_consistency": "UNKNOWN",
+    "expected_text": ""
+  },
+  {
+    "file": "V10.png",
+    "title": "LUNO notebook",
+    "kind": "brand",
+    "expected_consistency": "MISMATCH",
+    "expected_text": "LUN0"
+  },
+  {
+    "file": "V11.png",
+    "title": "VERRA body lotion",
+    "kind": "brand",
+    "expected_consistency": "MISMATCH",
+    "expected_text": "VERA"
+  },
+  {
+    "file": "V12.png",
+    "title": "NOVA water bottle",
+    "kind": "brand",
+    "expected_consistency": "MATCH",
+    "expected_text": "NOVA"
+  }
+]

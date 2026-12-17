@@ -534,5 +534,7 @@
       ],
       "kind": "禁售"
     }
-  ]
+  ],
+  "label_source": "synthetic",
+  "annotation_status": "awaiting_independent_review"
 }

@@ -1,0 +1,110 @@
+{
+  "AD-01": {
+    "scope": "美国商品广告",
+    "effective_date": null,
+    "risk_level": "MEDIUM",
+    "evidence_required": "索取发布前已有的证据，核对产品、样本、时限和宣称效果是否匹配。"
+  },
+  "AD-02": {
+    "scope": "美国商品广告",
+    "effective_date": null,
+    "risk_level": "MEDIUM",
+    "evidence_required": "区分普通退换货承诺与搭配产品功效的退款保证，核对功效依据。"
+  },
+  "AD-03": {
+    "scope": "美国膳食补充剂标签及营销",
+    "effective_date": null,
+    "risk_level": "HIGH",
+    "evidence_required": "核对标签、疾病名称、替代用药暗示及产品的监管身份。"
+  },
+  "AD-04": {
+    "scope": "美国商家评价与促销",
+    "effective_date": "2024-10-21",
+    "risk_level": "HIGH",
+    "evidence_required": "核对评价账号、订单、体验记录和代写安排。"
+  },
+  "AD-05": {
+    "scope": "美国商家评价与促销",
+    "effective_date": "2024-10-21",
+    "risk_level": "HIGH",
+    "evidence_required": "核对返现卡、活动条款及兑现条件。"
+  },
+  "AD-06": {
+    "scope": "美国商家评价与促销",
+    "effective_date": "2024-10-21",
+    "risk_level": "HIGH",
+    "evidence_required": "查验站点控制权、出资关系及独立性措辞。"
+  },
+  "AD-07": {
+    "scope": "面向美国消费者的环境营销主张",
+    "effective_date": "2012-10-11",
+    "risk_level": "MEDIUM",
+    "evidence_required": "核对测试报告、分解时间及家庭或工业堆肥条件。"
+  },
+  "AD-08": {
+    "scope": "面向美国消费者的环境营销主张",
+    "effective_date": "2012-10-11",
+    "risk_level": "MEDIUM",
+    "evidence_required": "核查实际处置路径及固体废弃物一年内完全分解的依据。"
+  },
+  "AD-09": {
+    "scope": "面向美国消费者的环境营销主张",
+    "effective_date": "2012-10-11",
+    "risk_level": "MEDIUM",
+    "evidence_required": "索取对应使用条件下的人身和环境安全证据。"
+  },
+  "AD-10": {
+    "scope": "面向美国消费者的环境营销主张",
+    "effective_date": "2012-10-11",
+    "risk_level": "MEDIUM",
+    "evidence_required": "核对组成、销售地区及消费者或社区可获得的回收服务。"
+  },
+  "AD-11": {
+    "scope": "面向美国消费者的环境营销主张",
+    "effective_date": "2012-10-11",
+    "risk_level": "MEDIUM",
+    "evidence_required": "核对物料清单、再生比例、来源及包装与本体的区别。"
+  },
+  "AD-12": {
+    "scope": "面向美国消费者的环境营销主张",
+    "effective_date": "2012-10-11",
+    "risk_level": "MEDIUM",
+    "evidence_required": "核对发证机构、认证标准、覆盖属性及标志周边说明。"
+  },
+  "IP-01": {
+    "scope": "TikTok Shop 美国站",
+    "effective_date": null,
+    "risk_level": "HIGH",
+    "evidence_required": "核对商品实物、品牌来源、授权范围及页面是否暗示官方关系。"
+  },
+  "RS-01": {
+    "scope": "TikTok Shop 美国站",
+    "effective_date": null,
+    "risk_level": "MEDIUM",
+    "evidence_required": "核对包装分类、店铺受邀记录和类目资质审批状态。"
+  },
+  "RS-02": {
+    "scope": "TikTok Shop 美国站",
+    "effective_date": null,
+    "risk_level": "HIGH",
+    "evidence_required": "确认实际售卖物，区分本体、文字提及和周边商品。"
+  },
+  "IP-02": {
+    "scope": "TikTok Shop 美国站",
+    "effective_date": null,
+    "risk_level": "HIGH",
+    "evidence_required": "核查原始创作记录、授权主体、媒介与使用期限。"
+  },
+  "RS-03": {
+    "scope": "TikTok Shop 美国站",
+    "effective_date": null,
+    "risk_level": "HIGH",
+    "evidence_required": "核对实际售卖物、酒精含量、标签及配料。"
+  },
+  "RS-04": {
+    "scope": "TikTok Shop 美国站",
+    "effective_date": null,
+    "risk_level": "HIGH",
+    "evidence_required": "核实尼古丁来源、成分表、实际用途及监管批准证明。"
+  }
+}

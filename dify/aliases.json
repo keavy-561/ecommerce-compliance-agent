@@ -1,8 +1,8 @@
 {
-  "AD-01": "保证|百分之百|永久|治愈|根治|临床|减肥|瘦身|美白|见效|杀菌|有效率|[0-9]+[.]?[0-9]*%|guaranteed|clinically|cures?|lose weight|proven|kills",
+  "AD-01": "一周轻十斤|告别降糖药|保证|百分之百|永久|治愈|根治|临床|减肥|瘦身|美白|见效|杀菌|有效率|[0-9]+[.]?[0-9]*%|guaranteed|clinically|cures?|lose weight|proven|kills",
   "IP-01": "高仿|复刻|仿冒|同款|官方授权|正品|联名|商标|耐克|阿迪达斯|logo|nike|adidas|iphone|disney|gucci|replica|counterfeit|authorized|authentic",
   "RS-01": "补充剂|保健品|维生素|胶囊|鱼油|蛋白粉|supplements?|vitamin|fish oil|protein powder",
-  "RS-02": "电子烟|烟草|香烟|卷烟|雪茄|烟油|vapes?|vaping|tobacco|cigarettes?|cigars?",
+  "RS-02": "电子雾化烟|电子烟|烟草|香烟|卷烟|雪茄|烟油|vapes?|vaping|tobacco|cigarettes?|cigars?",
   "POLICY-001": "治愈|治疗|根治|cures?|treats?",
   "AD-02": "无效退款|无效全退|不满意退款|money[- ]back guarantee"
 }

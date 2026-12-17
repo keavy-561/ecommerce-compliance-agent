@@ -11,6 +11,7 @@ async function inspect(image,product){
  if(!res.ok)throw Error('HTTP '+res.status)
  const {ocr,brands,claims,consistency,reason}=JSON.parse((await res.json()).choices[0].message.content)
  if(typeof ocr!=='string'||typeof reason!=='string'||!['MATCH','MISMATCH','UNKNOWN'].includes(consistency)||![brands,claims].every(a=>Array.isArray(a)&&a.every(t=>typeof t==='string')))throw Error('视觉响应错误')
- return {ocr,brands,claims,consistency,reason,model}
+ const evidence=[...new Set([ocr,...brands,...claims].filter(x=>x.trim()))].map(value=>({evidence:value,source:'image_ocr',verification_status:'unverified'}))
+ return {ocr,brands,claims,consistency,reason,model,evidence}
 }
 module.exports={inspect,enabled}

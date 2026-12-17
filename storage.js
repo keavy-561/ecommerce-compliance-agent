@@ -48,12 +48,24 @@ function evaluate(data){
  const {dataset,model,policy_version,human_labeled,samples}=data||{}
  const valid=s=>typeof s==='string'&&s.trim()&&s.length<=160
  if(![dataset,model,policy_version].every(valid)||human_labeled!==true||!Array.isArray(samples)||samples.length<1||samples.length>2000)throw Error('invalid dataset')
- const ids=new Set(),cases=[],truth=[]
+ const ids=new Set(),cases=[],truth=[],failed=[]
+ const versions={}
+ for(const k of ['model_version','prompt_version','workflow_version','policy_version','retrieval_mode','top_k','rerank','threshold','config_source']){
+  const v=data.versions?.[k]??data[k]??null
+  if(v!==null&&!['boolean','number','string'].includes(typeof v))throw Error('invalid dataset')
+  versions[k]=v
+ }
+ if(versions.policy_version!==policy_version)throw Error('invalid dataset')
  let tp=0,tn=0,fp=0,fn=0,review=0,exact=0
  for(const row of samples){
   const {id,title,category='',description='',expected,predicted}=row||{}
-  if(!valid(id)||ids.has(id.trim())||typeof title!=='string'||!title.trim()||typeof category!=='string'||typeof description!=='string'||![expected,predicted].every(x=>['PASS','REVIEW','BLOCK'].includes(x)))throw Error('invalid sample')
+  if(!valid(id)||ids.has(id.trim())||typeof title!=='string'||!title.trim()||typeof category!=='string'||typeof description!=='string'||!(row.error?[expected]:[expected,predicted]).every(x=>['PASS','REVIEW','BLOCK'].includes(x)))throw Error('invalid sample')
   ids.add(id.trim())
+  if(row.error){
+   if(typeof row.error!=='string'||row.predicted!=null)throw Error('invalid sample')
+   failed.push({id,error:row.error.slice(0,120)})
+   continue
+  }
   truth.push([id.trim(),title,category,description,expected])
   if(predicted==='REVIEW')review++
   if(expected===predicted)exact++
@@ -61,14 +73,15 @@ function evaluate(data){
   if(expected==='PASS'){if(predicted==='PASS')tn++;else fp++}
   else if(predicted==='PASS')fn++;else tp++
  }
- const size=samples.length,ratio=(a,b)=>b?a/b:null
+ const size=truth.length,ratio=(a,b)=>b?a/b:null
+ if(!size)throw Error('invalid dataset')
  const fingerprint=require('node:crypto').createHash('sha256').update(JSON.stringify(truth.sort((a,b)=>a[0]<b[0]?-1:1))).digest('hex')
- const targets=samples.filter(x=>Array.isArray(x.policies)&&x.policies.length&&Array.isArray(x.got))
+ const targets=samples.filter(x=>!x.error&&Array.isArray(x.policies)&&x.policies.length&&Array.isArray(x.got))
  const policyRecall=targets.length?targets.filter(x=>x.policies.every(p=>x.got.includes(p))).length/targets.length:null
- const result={policyRecall,reviewRate:review/size,model,policy_version,human_labeled,size,fingerprint,tp,tn,fp,fn,review,
+ const result={...versions,versions,failed,total:samples.length,errors:failed.length,policyRecall,reviewRate:review/size,model,policy_version,human_labeled,size,fingerprint,tp,tn,fp,fn,review,
   precision:ratio(tp,tp+fp),recall:ratio(tp,tp+fn),accuracy:(tp+tn)/size,f1:ratio(2*tp,2*tp+fp+fn),
   fpr:ratio(fp,fp+tn),fnr:ratio(fn,fn+tp),exact:exact/size,cases,
-  samples:samples.map(({id,title,category,description,expected,predicted,policies,got})=>({id,title,category,description,expected,predicted,policies,got}))}
+  samples:samples.map(({id,title,category,description,expected,predicted,policies,got,error,status,workflow_run_id,missing})=>({id,title,category,description,expected,predicted,policies,got,error,status,workflow_run_id,missing}))}
  saveEvaluation(dataset,result)
  return evaluation()
 }

@@ -13,12 +13,13 @@ async function test(){
  let mismatch=false,fail=false,calls=[]
  const facts={category:'',brand:[],purpose:'',claims:[],risk_keywords:['vape'],risk_categories:[rule.topic],search_query:'vape'}
  const judgement={decision:'BLOCK',risk_level:'HIGH',reason:'测试',recommendation:'测试',findings:[{policy_id:rule.id,policy_basis:rule.policy,risk_category:rule.domain,status:'CONFIRMED',evidence:['vape'],guidance_analysis:'测试',violation_analysis:'测试',exception_analysis:'测试'}]}
- let prefix=""
+ let emptyStatus, prefix=""
  global.fetch=async(url,o)=>{
   calls.push(url)
   const ok=x=>({ok:true,json:async()=>x})
   if(url.endsWith('/workflows/run')){
-   assert.equal(JSON.parse(o.body).inputs.product_title,'vape')
+   if(!emptyStatus)assert.equal(JSON.parse(o.body).inputs.product_title,'vape')
+   if(emptyStatus)return ok({workflow_run_id:'wr',data:{status:'succeeded',outputs:{match_status:emptyStatus,match_facts:JSON.stringify({...facts,risk_keywords:[],risk_categories:[],search_query:'普通商品'})}}})
    if(fail)return {ok:false,status:502}
    return ok({workflow_run_id:'wr',data:{status:'succeeded',outputs:{[prefix+'facts']:facts,[prefix+'judgement']:judgement,[prefix+'chunks']:[{metadata:{document_id:'d1',segment_id:'s0'},content:chunks[0].content}]}}})
   }
@@ -51,6 +52,12 @@ async function test(){
   assert.equal(result.judgement.decision,decision)
   assert.deepEqual(result.facts,facts)
  }
+ emptyStatus='NO_MATCH'
+ assert.equal((await review('白毛巾')).retrieval_status,'NO_MATCH')
+ assert.equal((await review('vape')).retrieval_status,'POLICY_GAP')
+ emptyStatus='POLICY_GAP'
+ assert.equal((await review('白毛巾')).decision,'REVIEW')
+ emptyStatus=null
  fail=true
  const bad=await review('vape')
  assert.equal(bad.decision,'REVIEW')

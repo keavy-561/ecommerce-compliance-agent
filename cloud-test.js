@@ -1,3 +1,5 @@
+process.env.DB_PATH=':memory:'
+delete process.env.DIFY_WORKFLOW_KEY
 const assert=require('node:assert/strict')
 process.env.DIFY_API_KEY='test-only'
 process.env.DIFY_DATASET_ID='example'
@@ -14,7 +16,7 @@ async function test(){
  assert.equal(r.hits[0].segment_id,'s1')
  assert.equal(r.decision,'REVIEW')
  records=[]
- assert.equal((await review('营养补充剂')).hits.length,0)
+ assert.equal((await review('营养补充剂')).retrieval_status,'POLICY_GAP')
  records=[{segment:{content:'RS-01 | 不完整'}}]
  assert.match((await review('营养补充剂')).reason,/分段/)
  global.fetch=async()=>({ok:false,status:401})
