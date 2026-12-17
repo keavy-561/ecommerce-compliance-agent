@@ -350,17 +350,17 @@ workflow:
           desc: ""
           selected: false
           outputs:
-            - variable: facts
+            - variable: block_facts
               value_selector:
                 - "3"
                 - facts
               value_type: string
-            - variable: chunks
+            - variable: block_chunks
               value_selector:
                 - "5"
                 - chunks
               value_type: string
-            - variable: judgement
+            - variable: block_judgement
               value_selector:
                 - "7"
                 - judgement
@@ -380,17 +380,17 @@ workflow:
           desc: ""
           selected: false
           outputs:
-            - variable: facts
+            - variable: review_facts
               value_selector:
                 - "3"
                 - facts
               value_type: string
-            - variable: chunks
+            - variable: review_chunks
               value_selector:
                 - "5"
                 - chunks
               value_type: string
-            - variable: judgement
+            - variable: review_judgement
               value_selector:
                 - "7"
                 - judgement

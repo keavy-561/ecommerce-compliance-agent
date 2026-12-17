@@ -71,14 +71,19 @@ async function run(inputs,input,task){
  if(r.data?.status!=='succeeded')throw Error('Workflow 执行失败')
  const o=r.data.outputs
  if(o?.error_route==='REVIEW')throw Error('Workflow 异常分流')
- const chunks=parse(o.chunks)
+ const active=['','block_','review_'].filter(p=>o?.[p+'judgement'])
+ if(active.length!==1)invalid()
+ const [prefix]=active
+ const judgement=parse(o[prefix+'judgement'])
+ if(prefix && judgement?.decision!==(prefix==='block_'?'BLOCK':'REVIEW'))invalid()
+ const chunks=parse(o[prefix+'chunks'])
  if(!Array.isArray(chunks)||chunks.length>10)invalid()
  const records=chunks.map(c=>{
   const m=c.metadata
   if(!m?.document_id||!m.segment_id||m.dataset_id&&m.dataset_id!==id)invalid()
   return {segment:{document_id:m.document_id,id:m.segment_id,content:c.content},score:m.score}
  })
- return {run_id:r.workflow_run_id,facts:parse(o.facts),judgement:parse(o.judgement),hits:await verify(records,input)}
+ return {run_id:r.workflow_run_id,facts:parse(o[prefix+'facts']),judgement,hits:await verify(records,input)}
 }
 module.exports={threshold,invalidWorkflow:!!candidate&&!app,state,retrieve,workflow:!!app,run,topK,rerank}
 if(require.main===module)(async()=>{

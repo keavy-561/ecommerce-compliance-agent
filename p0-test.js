@@ -13,13 +13,14 @@ async function test(){
  let mismatch=false,fail=false,calls=[]
  const facts={category:'',brand:[],purpose:'',claims:[],risk_keywords:['vape'],risk_categories:[rule.topic],search_query:'vape'}
  const judgement={decision:'BLOCK',risk_level:'HIGH',reason:'测试',recommendation:'测试',findings:[{policy_id:rule.id,policy_basis:rule.policy,risk_category:rule.domain,status:'CONFIRMED',evidence:['vape'],guidance_analysis:'测试',violation_analysis:'测试',exception_analysis:'测试'}]}
+ let prefix=""
  global.fetch=async(url,o)=>{
   calls.push(url)
   const ok=x=>({ok:true,json:async()=>x})
   if(url.endsWith('/workflows/run')){
    assert.equal(JSON.parse(o.body).inputs.product_title,'vape')
    if(fail)return {ok:false,status:502}
-   return ok({workflow_run_id:'wr',data:{status:'succeeded',outputs:{facts,judgement,chunks:[{metadata:{document_id:'d1',segment_id:'s0'},content:chunks[0].content}]}}})
+   return ok({workflow_run_id:'wr',data:{status:'succeeded',outputs:{[prefix+'facts']:facts,[prefix+'judgement']:judgement,[prefix+'chunks']:[{metadata:{document_id:'d1',segment_id:'s0'},content:chunks[0].content}]}}})
   }
   if(url.endsWith('/retrieve'))return ok({records:[hit,hit]})
   const page=Number(new URL(url).searchParams.get('page'))
@@ -36,6 +37,13 @@ async function test(){
  const r=await review('vape')
  assert.equal(r.workflow_run_id,'wr')
  assert.equal(r.decision,'BLOCK')
+ for(const decision of ['BLOCK','REVIEW']){
+  prefix=decision.toLowerCase()+'_'
+  judgement.decision=decision
+  const result=await cloud.run({product_title:'vape'},'vape','test')
+  assert.equal(result.judgement.decision,decision)
+  assert.deepEqual(result.facts,facts)
+ }
  fail=true
  const bad=await review('vape')
  assert.equal(bad.decision,'REVIEW')
