@@ -1,58 +1,157 @@
-# 商品合规审核台 · v0.9
+<div align="center">
 
-在 Windows 上用 Node.js 24 或更新版本。将 config.example 复制为 .env，填入本机密钥。已有 .env 的用户只需追加缺少的字段。双击 start.cmd 或运行 node server.js，访问 http://127.0.0.1:8731/ 。仅供本机使用，不要公开转发端口。
+# 跨境电商商品合规审核 Agent
 
-## v0.9 开发集对照
+**从商品描述中提取风险，检索美国站政策，逐条核对证据与例外。**
 
-[同样本回放及限制](evaluation/reports/v09.md) · [逐条结果](evaluation/reports/paired-v09.csv)。未映射风险强制复核，策略页显示历史盲区和正负例、例外测试。例外测试揭示关键词误报，不会自动豁免。仅当完整集和有效子集两份指纹均一致时展示实验对照。请在数据集顶层提供 annotation_version。
+![Version](https://img.shields.io/badge/version-0.9.0-155EEF?style=flat-square)
+![Node.js](https://img.shields.io/badge/Node.js-24%2B-357A38?style=flat-square)
+![Workflow](https://img.shields.io/badge/Dify-Workflow%20%2B%20RAG-5362D6?style=flat-square)
+![Storage](https://img.shields.io/badge/SQLite-local-146C73?style=flat-square)
 
-## v0.8 真实工作流评测与项目演示
+[审核案例](#case) · [工作流](#workflow) · [评测结果](#evaluation) · [快速开始](#start) · [政策来源](dify/sources.md)
 
-已发布 Dify 对 50 条合成商品有 48 条可回放响应，新版服务端通过证据校验 47 条，其中 45 条转人工，2 条建议通过，0 条建议拦截。三分类一致率 24/47。高复核率和边界样本是主要问题。样本尚无独立人工金标，不能外推为生产效果。详见 [实测报告与逐条误差](evaluation/reports/workflow.md)。
+</div>
 
-![US-016 回放，补充剂宣称命中本地 AD-03 覆盖检查](evaluation/reports/demo.png)
+<a id="case"></a>
 
-演示时输入「保健品 7天彻底治愈糖尿病」，市场 US，关闭模拟开关。截图为已保存响应回放。原知识库返回 RS-01 和 AD-01，本地 AD-03 未被召回，显示 POLICY_GAP 并转人工。可继续在历史记录录入复核结果。知识库同步后实际结果可能不同。
+## 一件商品，两个审核问题
 
-## 本版变化
+> 商家提交了一款保健品，标题写着「7 天彻底治愈糖尿病」。审核员需要分别核查商家能否销售这类商品，以及宣传内容是否有依据。
 
-- server.js 只处理 HTTP，review-engine.js 负责审核。服务和评测均读取相同 DB_PATH 的已发布补充策略，评测不写业务记录。npm run evaluate 禁用云端调用，保留 DB_PATH。CI 与本机的库内容可能不同，请对照 policy_version。
-- 原始检索 ID 记录在 retrieved_ids，缺失的本地候选记录在 missing_policy_ids，最终 hits 包含补充候选。MATCHED 表示匹配到规则，NO_MATCH 为空召回且暂无线索，POLICY_GAP 为未覆盖风险或未知文档，TECHNICAL_ERROR 为服务或校验失败。无匹配不会默认放行，额外的本地策略命中始终转人工。
-- 18 条规则的范围、生效日、风险等级和证据要求见 [政策元数据](dify/metadata.json) 与 [官方来源](dify/sources.md)。本机修改不会自动更新线上知识库或已发布工作流。参见 [同步说明](dify/README.md)。
-- POST /evaluation/predict 返回模型、提示词、工作流、政策版本、检索模式、Top K、重排和阈值。工作流 ID 优先使用运行响应。云端模型和检索配置无法从本地模板反推，按 config.example 的 DIFY_MODEL_VERSION、DIFY_PROMPT_VERSION 和 DIFY_WORKFLOW_* 填写已发布值，未提供时为 unknown 或 null。配置来源 operator 表示操作者声明。策略版本仅覆盖本地规则和发布快照。
-- [盲标文件](evaluation/blind.json) 已移除 50 条样本的参考答案，按 [标注规程](evaluation/annotation.md) 审核。视觉样本存放于 evaluation/vision，配置视觉服务后使用 node --env-file=.env evaluation/vision/run.js --live。12 张为合成包装图，覆盖正常、图片功效、图文冲突、模糊和相似品牌。离线测试仅检查图片文件及模拟接口。
+![商品审核工作台，展示补充剂案例的风险、政策依据及人工复核建议](evaluation/reports/demo.png)
 
-## 审核路径
+*截图来自样本 US-016 的历史响应回放。模型建议仅供审核员参考，系统不会直接操作平台商品。*
 
-- 默认由 Node 调度两次云端模型调用，中间经过 Dify 知识库检索。LLM_API_KEY 未配置时使用词典初筛，除限定白名单外转人工。DIFY_DATASET_ID 和 DIFY_API_KEY 同时为空则只检索本地政策。
-- 设置 DIFY_WORKFLOW_KEY 后，正式审核交给已发布的 Dify Workflow，仍需知识库凭据以校验原文。异常转 REVIEW，不静默重试其他模型。POC 勾选时使用 Node 调度与本地模拟规则。参见 [导入模板与接口约定](dify/README.md)。
-- 模型只给建议。服务端检查政策编号、政策正文、商品证据、例外状态和决策。仅 RS-02 支持满足条件时建议拦截。仅审核美国站。未配置视觉接口时图片仅本地预览。检索查询和审核文本依配置发往云端，调用可能计费。
-- 工作台支持单条、批量、导出与人工反馈。审核结果写入 SQLite，默认位于项目上级 compliance-data/reviews.sqlite，可用 DB_PATH 指定路径。保护数据库和导出的原文。反馈保留历史，页面显示最近一次。补充策略保存到 SQLite，支持草稿、关键词测试、审核发布、停用、回滚为草稿。发布仅在本机生效，不能直接拦截。
-- 正式规则在 dify/policies，模拟规则在 dify/mock。旧版 rules.json、mock.json 和 Dify-TXT 仅为快照。规则变更后同步更新云端文档和工作流的规则匹配节点，并重启本机服务。
+| 审核线索 | 要查什么 | 系统如何处理 |
+| --- | --- | --- |
+| 膳食补充剂 | [RS-01](dify/policies/RS-01.md) · 类目邀请与资质 | 缺少邀请和审批记录，交由审核员核实 |
+| 「7 天彻底治愈」 | [AD-01](dify/policies/AD-01.md) · 广告举证 | 核对研究对象、期限和宣称效果 |
+| 「治愈糖尿病」 | [AD-03](dify/policies/AD-03.md) · 疾病治疗宣称 | 历史检索遗漏该规则，本地检查标记覆盖缺口 |
 
-## 离线评测
+**最终建议为 REVIEW。** 审核员能看到云端返回了哪些规则、哪些风险仍未覆盖，以及需要补充哪些材料。
 
-在效果分析页下载 JSON 模板。为独立测试集填写 dataset、model、policy_version，以及 samples 数组中的唯一字符串 id、title、category、description、人工 expected、预测 predicted。三种标签为 PASS、REVIEW、BLOCK。导入前由操作者确认标注来源，系统不会自动把人工反馈作为标准答案。默认只评分已生成预测（最多 2000 条、2 MB）。可主动选择当前 Agent 重跑，最多 50 条，不发送人工答案，覆盖预测及版本字段。技术异常单列并从分母剔除，全部失败或版本变化时不汇总，已调用部分可能计费。
+<a id="workflow"></a>
 
-POST /evaluation 接收上述对象及 human_labeled=true。GET /evaluation 返回最新一轮，GET /evaluation/runs 返回最近 100 轮摘要。仅相同样本、内容及标签指纹可直接比较。二分类以 REVIEW 或 BLOCK 为需关注，另报三分类完全一致率。人工标注集由使用者提供。离线运行不进入业务审核统计。
+## 审核流程
 
-## 验证
+```mermaid
+flowchart LR
+  A[商品标题与描述] --> B[提取风险与检索词]
+  B --> C[检索政策]
+  C --> D[逐条判断与例外分析]
+  A --> E[本地风险与已发布策略]
+  D --> F{证据与覆盖校验}
+  E --> F
+  F --> P[PASS 建议通过]
+  F --> R[REVIEW 人工复核]
+  F --> X[BLOCK 建议拦截]
+  style P fill:#dcfce7,stroke:#16a34a,color:#14532d
+  style R fill:#fef3c7,stroke:#d97706,color:#78350f
+  style X fill:#ffe4e6,stroke:#e11d48,color:#881337
+```
 
-运行 node test.js、node cloud-test.js、node p0-test.js 做本地模拟测试，不读取 .env。运行 node --env-file=.env dify-cloud.js --compare 比较四条查询在 Top K 3/5 和重排开关下的表现，需联网及对应模型权限。DIFY_TOP_K 取 1–10，默认 3。DIFY_RERANK=true 启用通义 qwen3-rerank，默认关闭。分段每页 100 条，最多 20 页，检查去重、文档归属、召回分段和五项正文。异常时转人工。
-## 治理与数据口径
+[18 条本地规则](dify/policies/) 覆盖广告宣传、知识产权和限制销售。每条规则都拆成 **Policy、Guidance、Violation、Exception、Action** 五项，另有[适用范围、风险等级及证据要求](dify/metadata.json)。未核定的生效日期保留为空。
 
-面向美国站审核员，减少重复查找政策和核对举证的工作。单条或批量输入 → 提取与风险分类 → 关键词或混合检索 → 五项政策分析 → 引用与证据校验 → 原始建议 → 人工反馈。报告显示任务、规则摘要版本、可获取的提示词版本和阶段用时。云端 Workflow 只记录外部调用用时，无法推断内部各节点耗时。图片未上传时，只有明确列入家纺白名单、类目匹配、无额外描述、无风险信号且未发生错误的基础商品可依规则建议通过。其余无依据商品继续复核。没有自动执行平台操作。
+| 场景 | 处理原则 |
+| --- | --- |
+| 召回无关规则 | 区分售卖对象与文字提及。无风险信号的限定家纺商品可按白名单建议通过 |
+| 遗漏关键政策 | 例如电子烟仅召回广告规则，保留本地禁售候选并转人工 |
+| 识别到新主题 | 例如儿童安全尚无对应规则，记录到策略页的覆盖盲区，阻止直接通过 |
+| 证据不足或调用失败 | 区分无匹配、政策缺口与技术异常，保留原因和执行轨迹 |
+| 人工反馈 | 分开保存 AI 建议、人工判断和最终结论，支持回看分歧 |
 
-首页初始为空。载入示例或勾选模拟规则时记录为演示；点击清空回正式模式。历史按已加载任务筛选。原始建议、最新人工反馈及当前结论分开保存或派生。人工 REVIEW 仍待复核。人工分歧仅用于分析。效果页显示正式任务的业务统计和系统耗时，HTTP 请求及写入失败只统计本次进程。独立评测不写入业务记录。
+<details>
+<summary><strong>策略管理与图片证据</strong></summary>
 
-策略页操作人是手填审计信息，无账号鉴权。测试只检查关键词命中，发布后作为本地复核条件；调整期间旧版继续生效，回滚恢复到草稿并需重新送审。AD-02 为本地新增退款保证规则，需手动上传至 Dify 并更新云端工作流。旧版四条规则的官方生效日期未核实。误填到 Workflow 的 sk- 模型密钥会被忽略。
+- 补充策略支持草稿、测试、送审、发布、停用与回滚。正样本、负样本及例外样本用于检查关键词误报和漏报。发布后命中只触发复核，回滚恢复为草稿。
+- 可选视觉 API 识别包装文字、品牌、功效和图文差异。图片证据标记为 `image_ocr / unverified`，独立于商家原文，仅用于本地候选匹配和复核。数据库不保存图片原始字节。
+- 只有配置视觉模型后才会将选中的图片和商品信息发送给相应服务。使用前请核对服务商和数据授权。
 
-## 图片审核
+</details>
 
-在 .env 加入 VISION_API_URL、VISION_MODEL、VISION_API_KEY，指定可信的 HTTPS Chat Completions 视觉服务，支持 image_url 数据和 JSON Object。单条审核将所选图片和商品信息发送给该服务，识别结果单独保存为 image_ocr / unverified，仅在本地匹配候选和触发复核，不进入商品描述或文本模型。只保存文字分析，不保存图片原始字节。识别异常、可疑图文差异、图片品牌或功效线索进入复核。未做真实 OCR 质量评测。
+<a id="evaluation"></a>
 
-## 样本与复现
+## 评测结果
 
-npm test 执行核心、云端模拟、分段与 SQLite 集成测试。npm run evaluate 运行 50 条合成数据的无模型回归。预期标签未经独立人工确认，不可作为生产准确率。独立审核员逐条审定后才可在分析页确认标注。选择当前 Agent 重跑时输入预期政策数组 policies，系统记录实际命中 got。也可填写已有 predicted 和 got。对有政策预期及召回记录的样本统计全部目标政策均命中的比例。
+**同一批 47 条有效记录中，人工复核从 45 条减至 34 条，漏判仍为 2 条。**
 
-使用 node --env-file=.env evaluation/evaluate.js hybrid 或将 hybrid 换成 rerank 复现检索测试，最后可附加 JSON 样本路径。DIFY_THRESHOLD 默认为空，可设为 0 到 1。agent 模式走当前审核链路，可能产生费用。运行明细保存在 evaluation/reports，本地 JSON 默认不上传。详见 [测试结果](evaluation/reports/baseline.md)。
+| 指标 | v0.8 | v0.9 |
+| :--- | ---: | ---: |
+| 建议通过 / 人工复核 / 建议拦截 | 2 / 45 / 0 | **11 / 34 / 2** |
+| 人工复核率 | 95.7% | **72.3%** |
+| 三分类一致率 | 51.1% | **74.5%** |
+| 二分类 F1 | 77.9% | **88.2%** |
+| 误报 / 漏判 | 15 / 2 | **6 / 2** |
+
+9 条简单家纺商品转为建议通过，2 条已确认的禁售商品转为建议拦截。电子烟收纳盒和非烟草香味蜡烛仍与预期标签不一致。
+
+> [!IMPORTANT]
+> 这是后端开发集回放。两版使用同一批旧版 Dify 工作流响应，当时云端有 4 份政策。50 条合成样本中有 3 条技术失败，均从两版分母剔除。标签尚未独立人工验收，结果不代表新版 18 条政策上线后的模型表现。
+
+[对照报告](evaluation/reports/v09.md) · [逐条结果 CSV](evaluation/reports/paired-v09.csv) · [云端实验复盘](evaluation/reports/workflow.md) · [检索基线](evaluation/reports/baseline.md)
+
+<a id="start"></a>
+
+## 快速开始
+
+在项目根目录使用 **Node.js 24 或更新版本**。可先运行本地词典初筛，模型推理通过云端 API 完成。
+
+```sh
+npm test
+npm start
+```
+
+打开 [http://127.0.0.1:8731/](http://127.0.0.1:8731/)。Windows 也可双击 `start.cmd`。首次体验可输入「白毛巾」或「一次性电子烟」，观察本地策略如何分流。
+
+> [!WARNING]
+> 工作台没有账号鉴权，策略操作人由用户填写。仅供本机使用，请勿公开转发端口。保护好密钥、审核记录及导出文件。
+
+### 接入云端
+
+首次配置时将 [config.example](config.example) 复制为 `.env`，已有文件请保留。按需填写后重启服务。
+
+| 运行方式 | 环境变量 |
+| --- | --- |
+| Dify 已发布工作流 | `DIFY_WORKFLOW_KEY`、`DIFY_DATASET_ID`、`DIFY_API_KEY` |
+| Node.js 编排两次模型调用 | 留空工作流密钥，设置 `LLM_API_KEY`、`LLM_MODEL`、`LLM_API_URL` |
+| 独立知识库检索 | `DIFY_DATASET_ID`、`DIFY_API_KEY`，可调整 `DIFY_TOP_K`、`DIFY_RERANK`、`DIFY_THRESHOLD` |
+| 可选视觉模型 | `VISION_API_URL`、`VISION_MODEL`、`VISION_API_KEY` |
+| SQLite 数据路径 | `DB_PATH`，默认位于仓库上级的 `compliance-data/reviews.sqlite` |
+
+1. 按[接入说明](dify/README.md)上传正式政策并确认索引完成，保留文件名，排除模拟规则。
+2. 导入 [Dify 工作流模板](dify/compliance.yml)，绑定两个模型和知识库，测试后发布。修改本地规则或提示词后需同步更新云端。
+3. 配置工作流与知识库各自的密钥，关闭模拟测试，检查结果中的 `workflow_run_id`、`retrieved_ids`、`missing_policy_ids` 和 `errors`。
+
+<details>
+<summary><strong>运行评测与比较实验</strong></summary>
+
+```sh
+# 本地 50 条合成样本，无模型调用
+npm run evaluate
+
+# 以下命令访问云端，可能计费
+node --env-file=.env dify-cloud.js --compare
+node --env-file=.env evaluation/evaluate.js hybrid
+node --env-file=.env evaluation/evaluate.js rerank
+node --env-file=.env evaluation/evaluate.js agent
+node --env-file=.env evaluation/vision/run.js --live
+```
+
+- [盲标材料](evaluation/blind.json)与[标注规程](evaluation/annotation.md)用于独立人工审核。效果分析页支持导入预先生成的预测，或对最多 50 条样本重新预测。仅在真人完成核验后声明 `human_labeled=true`。
+- 评测和在线审核共用 [review-engine.js](review-engine.js) 及对应数据库的已发布策略。技术失败单列，完整集和有效集指纹均一致时才能直接比较。指纹包含预期政策与标注规范版本。
+- 二分类将 REVIEW 和 BLOCK 归为需关注。三分类只统计与预期完全一致的结果。政策召回按原始检索结果计算，本地补充候选不计入。
+- 云端未回传的模型、提示词和检索配置可按模板补录。未确认的值保留为 unknown 或 null。实验明细保存在本机。
+- [12 张合成包装图](evaluation/vision/)的模拟链路有 10 条符合预期。两张正常图片在文本模型关闭时进入复核，真实 OCR 效果尚未验证。
+
+</details>
+
+## 代码导航
+
+| 入口 | 职责 |
+| --- | --- |
+| [index.html](index.html) · [ui/](ui/) | 审核工作台、历史记录、治理策略与效果分析 |
+| [server.js](server.js) · [review-engine.js](review-engine.js) | HTTP 接口、审核判断与证据校验 |
+| [dify-cloud.js](dify-cloud.js) · [dify/](dify/) | 工作流调用、知识检索、提示词与规则 |
+| [storage.js](storage.js) · [data/](data/) | SQLite 审核记录、反馈与策略版本 |
+| [evaluation/](evaluation/) | 测试集、双指纹、回放脚本与实验报告 |
