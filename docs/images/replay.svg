@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 320" width="1120" height="320" font-family="Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif"><title>建议通过、人工复核、建议拦截数量从 2、45、0 变为 11、34、2</title>
+<rect x="0" y="0" width="1120" height="320" rx="20" fill="#f2f6fc"/>
+<text x="36" y="48" font-size="24" font-weight="700" fill="#102743" text-anchor="start">同样本回放   /   47 条有效记录</text>
+<rect x="648" y="31" width="14" height="14" rx="4" fill="#007966"/>
+<text x="670" y="45" font-size="18" font-weight="500" fill="#102743" text-anchor="start">建议通过</text>
+<rect x="796" y="31" width="14" height="14" rx="4" fill="#2858dc"/>
+<text x="818" y="45" font-size="18" font-weight="500" fill="#102743" text-anchor="start">人工复核</text>
+<rect x="944" y="31" width="14" height="14" rx="4" fill="#ad3553"/>
+<text x="966" y="45" font-size="18" font-weight="500" fill="#102743" text-anchor="start">建议拦截</text>
+<text x="36" y="112" font-size="21" font-weight="700" fill="#516684" text-anchor="start">v0.8</text>
+<rect x="113" y="78" width="38.2" height="52" rx="7" fill="#007966"/>
+<text x="131.6" y="112" font-size="22" font-weight="700" fill="white" text-anchor="middle">2</text>
+<rect x="154.2" y="78" width="924.0000000000001" height="52" rx="7" fill="#2858dc"/>
+<text x="615.7" y="112" font-size="22" font-weight="700" fill="white" text-anchor="middle">45</text>
+<text x="36" y="182" font-size="21" font-weight="700" fill="#516684" text-anchor="start">v0.9</text>
+<rect x="113" y="148" width="223.60000000000002" height="52" rx="7" fill="#007966"/>
+<text x="224.3" y="182" font-size="22" font-weight="700" fill="white" text-anchor="middle">11</text>
+<rect x="339.6" y="148" width="697.4000000000001" height="52" rx="7" fill="#2858dc"/>
+<text x="687.8000000000001" y="182" font-size="22" font-weight="700" fill="white" text-anchor="middle">34</text>
+<rect x="1040.0" y="148" width="38.2" height="52" rx="7" fill="#ad3553"/>
+<text x="1058.6" y="182" font-size="22" font-weight="700" fill="white" text-anchor="middle">2</text>
+<text x="36" y="246" font-size="18" font-weight="500" fill="#516684" text-anchor="start">人工复核率</text>
+<text x="36" y="288" font-size="30" font-weight="700" fill="#102743" text-anchor="start">95.7% → 72.3%</text>
+<text x="402" y="246" font-size="18" font-weight="500" fill="#516684" text-anchor="start">三分类一致率</text>
+<text x="402" y="288" font-size="30" font-weight="700" fill="#102743" text-anchor="start">51.1% → 74.5%</text>
+<text x="770" y="246" font-size="18" font-weight="500" fill="#516684" text-anchor="start">二分类 F1</text>
+<text x="770" y="288" font-size="30" font-weight="700" fill="#102743" text-anchor="start">77.9% → 88.2%</text></svg>

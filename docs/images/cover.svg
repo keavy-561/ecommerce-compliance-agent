@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 312" width="1120" height="312" font-family="Arial, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif"><title>知界 PolicyLens · 跨境电商智能合规审核 Agent</title>
+<defs>
+<linearGradient id="bg" x2="1" y2=".3">
+<stop stop-color="#091a35"/>
+<stop offset="1" stop-color="#153884"/>
+</linearGradient>
+<pattern id="dots" width="22" height="22" patternUnits="userSpaceOnUse">
+<circle cx="2" cy="2" r="1" fill="#94cfff" opacity=".28"/>
+</pattern>
+</defs>
+<rect x="0" y="0" width="1120" height="312" rx="22" fill="url(#bg)"/>
+<rect x="580" y="4" width="530" height="300" rx="14" fill="url(#dots)"/>
+<ellipse cx="862" cy="156" rx="222.0" ry="66.0" transform="rotate(-24 862 156)" stroke="#67afff" stroke-width="1.3" fill="none" opacity=".58"/>
+<ellipse cx="862" cy="156" rx="218.6" ry="66.8" transform="rotate(-22 862 156)" stroke="#67afff" stroke-width="1.3" fill="none" opacity=".58"/>
+<ellipse cx="862" cy="156" rx="215.2" ry="67.6" transform="rotate(-20 862 156)" stroke="#67afff" stroke-width="1.3" fill="none" opacity=".58"/>
+<ellipse cx="862" cy="156" rx="211.8" ry="68.4" transform="rotate(-18 862 156)" stroke="#67afff" stroke-width="1.3" fill="none" opacity=".58"/>
+<ellipse cx="862" cy="156" rx="208.4" ry="69.2" transform="rotate(-16 862 156)" stroke="#67afff" stroke-width="1.3" fill="none" opacity=".58"/>
+<ellipse cx="862" cy="156" rx="205.0" ry="70.0" transform="rotate(-14 862 156)" stroke="#67afff" stroke-width="1.3" fill="none" opacity=".58"/>
+<ellipse cx="862" cy="156" rx="201.6" ry="70.8" transform="rotate(-12 862 156)" stroke="#67afff" stroke-width="1.3" fill="none" opacity=".58"/>
+<ellipse cx="862" cy="156" rx="198.2" ry="71.6" transform="rotate(-10 862 156)" stroke="#67afff" stroke-width="1.3" fill="none" opacity=".58"/>
+<ellipse cx="862" cy="156" rx="194.8" ry="72.4" transform="rotate(-8 862 156)" stroke="#67afff" stroke-width="1.3" fill="none" opacity=".58"/>
+<ellipse cx="862" cy="156" rx="191.4" ry="73.2" transform="rotate(-6 862 156)" stroke="#67afff" stroke-width="1.3" fill="none" opacity=".58"/>
+<ellipse cx="862" cy="156" rx="188.0" ry="74.0" transform="rotate(-4 862 156)" stroke="#67afff" stroke-width="1.3" fill="none" opacity=".58"/>
+<ellipse cx="862" cy="156" rx="184.6" ry="74.8" transform="rotate(-2 862 156)" stroke="#67afff" stroke-width="1.3" fill="none" opacity=".58"/>
+<ellipse cx="862" cy="156" rx="181.2" ry="75.6" transform="rotate(0 862 156)" stroke="#67afff" stroke-width="1.3" fill="none" opacity=".58"/>
+<ellipse cx="862" cy="156" rx="177.8" ry="76.4" transform="rotate(2 862 156)" stroke="#67afff" stroke-width="1.3" fill="none" opacity=".58"/>
+<ellipse cx="862" cy="156" rx="174.4" ry="77.2" transform="rotate(4 862 156)" stroke="#67afff" stroke-width="1.3" fill="none" opacity=".58"/>
+<ellipse cx="862" cy="156" rx="171.0" ry="78.0" transform="rotate(6 862 156)" stroke="#67afff" stroke-width="1.3" fill="none" opacity=".58"/>
+<ellipse cx="862" cy="156" rx="167.6" ry="78.8" transform="rotate(8 862 156)" stroke="#67afff" stroke-width="1.3" fill="none" opacity=".58"/>
+<ellipse cx="862" cy="156" rx="164.2" ry="79.6" transform="rotate(10 862 156)" stroke="#67afff" stroke-width="1.3" fill="none" opacity=".58"/>
+<ellipse cx="862" cy="156" rx="160.8" ry="80.4" transform="rotate(12 862 156)" stroke="#67afff" stroke-width="1.3" fill="none" opacity=".58"/>
+<ellipse cx="862" cy="156" rx="157.4" ry="81.2" transform="rotate(14 862 156)" stroke="#67afff" stroke-width="1.3" fill="none" opacity=".58"/>
+<ellipse cx="862" cy="156" rx="154.0" ry="82.0" transform="rotate(16 862 156)" stroke="#67f4df" stroke-width="1.3" fill="none" opacity=".58"/>
+<ellipse cx="862" cy="156" rx="150.6" ry="82.8" transform="rotate(18 862 156)" stroke="#67f4df" stroke-width="1.3" fill="none" opacity=".58"/>
+<ellipse cx="862" cy="156" rx="147.2" ry="83.6" transform="rotate(20 862 156)" stroke="#67f4df" stroke-width="1.3" fill="none" opacity=".58"/>
+<ellipse cx="862" cy="156" rx="143.8" ry="84.4" transform="rotate(22 862 156)" stroke="#67f4df" stroke-width="1.3" fill="none" opacity=".58"/>
+<ellipse cx="862" cy="156" rx="140.4" ry="85.2" transform="rotate(24 862 156)" stroke="#67f4df" stroke-width="1.3" fill="none" opacity=".58"/>
+<ellipse cx="862" cy="156" rx="137.0" ry="86.0" transform="rotate(26 862 156)" stroke="#67f4df" stroke-width="1.3" fill="none" opacity=".58"/>
+<ellipse cx="862" cy="156" rx="133.6" ry="86.8" transform="rotate(28 862 156)" stroke="#67f4df" stroke-width="1.3" fill="none" opacity=".58"/>
+<ellipse cx="862" cy="156" rx="130.2" ry="87.6" transform="rotate(30 862 156)" stroke="#67f4df" stroke-width="1.3" fill="none" opacity=".58"/>
+<ellipse cx="862" cy="156" rx="126.8" ry="88.4" transform="rotate(32 862 156)" stroke="#67f4df" stroke-width="1.3" fill="none" opacity=".58"/>
+<ellipse cx="862" cy="156" rx="123.4" ry="89.2" transform="rotate(34 862 156)" stroke="#67f4df" stroke-width="1.3" fill="none" opacity=".58"/>
+<ellipse cx="862" cy="156" rx="120.0" ry="90.0" transform="rotate(36 862 156)" stroke="#67f4df" stroke-width="1.3" fill="none" opacity=".58"/>
+<ellipse cx="862" cy="156" rx="116.6" ry="90.8" transform="rotate(38 862 156)" stroke="#67f4df" stroke-width="1.3" fill="none" opacity=".58"/>
+<ellipse cx="862" cy="156" rx="113.2" ry="91.6" transform="rotate(40 862 156)" stroke="#67f4df" stroke-width="1.3" fill="none" opacity=".58"/>
+<ellipse cx="862" cy="156" rx="109.8" ry="92.4" transform="rotate(42 862 156)" stroke="#67f4df" stroke-width="1.3" fill="none" opacity=".58"/>
+<ellipse cx="862" cy="156" rx="106.4" ry="93.2" transform="rotate(44 862 156)" stroke="#67f4df" stroke-width="1.3" fill="none" opacity=".58"/>
+<circle cx="862" cy="156" r="78" fill="#0c2550" stroke="#81e4ff" stroke-width="2"/>
+<path d="M862 108 L901 123 V151 Q901 188 862 207 Q823 188 823 151 V123Z" fill="#154779" stroke="#79f0da" stroke-width="4"/>
+<path d="M842 155 l14 14 27 -29" stroke="white" stroke-width="7" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="52" y="44" width="10" height="10" rx="5" fill="#6ef1d7"/>
+<text x="74" y="55" font-size="16" font-weight="700" fill="#92e9e0" text-anchor="start">TRUST  /  SAFETY     +     US MARKET</text>
+<text x="48" y="139" font-size="62" font-weight="700" fill="white" text-anchor="start">知界 PolicyLens</text>
+<text x="52" y="193" font-size="29" font-weight="600" fill="#dbeaff" text-anchor="start">跨境电商智能合规审核 Agent</text>
+<text x="52" y="260" font-size="22" font-weight="500" fill="#a7c7f7" text-anchor="start">读懂规则，识别风险，守住边界。</text></svg>
