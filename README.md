@@ -1,8 +1,10 @@
 <div align="center">
 
-# 跨境电商商品合规审核 Agent
+# 知界 PolicyLens
 
-**从商品描述中提取风险，检索美国站政策，逐条核对证据与例外。**
+**跨境电商智能合规审核 Agent**
+
+*读懂规则，识别风险，守住边界。*
 
 ![Version](https://img.shields.io/badge/version-0.9.0-155EEF?style=flat-square)
 ![Node.js](https://img.shields.io/badge/Node.js-24%2B-357A38?style=flat-square)
