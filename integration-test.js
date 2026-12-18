@@ -28,7 +28,8 @@ async function run(){
  const meta={actor:'test',reason:'test'}
  let [h]=store.change({...meta,op:'edit',keyword:'样本',domain:'测试',url:'https://example.com',policy:'p',guidance:'g',violation:'v',exception:'e',action:'a'})
  for(const op of ['test','publish','disable','rollback']){
-  ;[h]=store.change({...meta,op,id:h.id,version:h.version,input:'样本',target:3})
+  ;[h]=store.change({...meta,op,id:h.id,version:h.version,input:'样本',negative:'白毛巾',example:'样本教材',target:3})
+  if(op==='test')assert.deepEqual(h.tests.map(t=>t.passed),[true,true,false])
   assert.equal(!!h.live,op==='publish')
  }
  assert.equal(h.status,'Draft')

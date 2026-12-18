@@ -71,7 +71,7 @@ module.exports.versions=function(remote,cloud,model,audit){
   threshold:e.DIFY_WORKFLOW_THRESHOLD?.trim()?Number(e.DIFY_WORKFLOW_THRESHOLD):null,config_source:'operator'
  }
  const db=cloud.state!=='未配置'
- return {model_version:model||'dictionary',prompt_version:model?audit.prompt_version:null,workflow_version:'engine-0.8',
+ return {model_version:model||'dictionary',prompt_version:model?audit.prompt_version:null,workflow_version:'engine-0.9',
  retrieval_mode:db?'hybrid_search':'keyword',top_k:db?cloud.topK:5,rerank:db&&cloud.rerank,threshold:db?cloud.threshold:null,config_source:'runtime'}
 }
 module.exports.prediction=function(r){

@@ -28,6 +28,13 @@ async function test(){
   clear.findings[0].policy_basis+='虚构例外'
   assert.equal((await review('vape')).errors[0].code,'INVALID_CITATION')
   clear.findings[0].policy_basis=rule.policy
+  cloud.run=async()=>({facts:{...facts,risk_categories:['儿童安全']},hits:[{...rule,evidence:[]}],judgement:{...clear,findings:[{...clear.findings[0],evidence:['儿童纽扣电池']}]}})
+  const battery=await post('review',{input:'儿童纽扣电池'})
+  assert.equal(battery.decision,'REVIEW')
+  assert.equal(battery.retrieval_status,'POLICY_GAP')
+  assert.deepEqual(battery.unmapped_topics,['儿童安全'])
+  assert.deepEqual(battery.errors,[])
+  cloud.run=async()=>({facts,judgement:clear,hits:[{...rule,evidence:[]}],workflow_version:'fixture-v1'})
   const pred=await post('evaluation/predict',{title:'vape'})
   assert.equal(pred.versions.workflow_version,'fixture-v1')
   assert.deepEqual(pred.got,['AD-01'])
@@ -52,7 +59,14 @@ async function test(){
   const ev=await post('evaluation',{dataset:'test',human_labeled:true,...sample,samples:[{...sample,id:'1',title:'白毛巾',expected:'REVIEW'},{...failed,id:'2',title:'vape',expected:'BLOCK'}]})
   assert.deepEqual([ev.result.size,ev.result.errors,ev.result.total],[1,1,2])
   assert.deepEqual(ev.result.versions,sample.versions)
-  assert.equal(store.analytics().total,3)
+  assert.equal(store.analytics().total,4)
+  assert.equal(store.gaps()[0].topic,'儿童安全')
+  const score=(policies,annotation_version='a',error=false)=>store.evaluate({dataset:'a',model:'mock',policy_version:'1',human_labeled:true,annotation_version,samples:[{id:'1',title:'a',expected:'REVIEW',predicted:'REVIEW',policies,got:['AD-01']},{id:'2',title:'b',expected:'PASS',predicted:error?null:'PASS',error:error?'timeout':undefined}]}).result
+  const base=score(['AD-01']),partial=score(['AD-01'],'a',true)
+  assert.notEqual(base.fingerprint,score(['RS-02']).fingerprint)
+  assert.notEqual(base.fingerprint,score(['AD-01'],'b').fingerprint)
+  assert.equal(base.fingerprint,partial.fingerprint)
+  assert.notEqual(base.valid_fingerprint,partial.valid_fingerprint)
   console.log('HTTP, missing policy, version parity and partial scoring OK')
  }finally{cloud.run=run;server.close()}
 }

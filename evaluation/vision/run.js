@@ -1,24 +1,38 @@
-const fs=require('node:fs'),path=require('node:path')
-const vision=require('../../vision'),cases=require('./cases.json')
+const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict')
+const live=process.argv.includes('--live')
+if(!live){
+ for(const k of Object.keys(process.env))if(/^(LLM_|DIFY_|VISION_)/.test(k))delete process.env[k]
+ Object.assign(process.env,{DB_PATH:':memory:',VISION_API_URL:'https://fixture.invalid',VISION_API_KEY:'mock',VISION_MODEL:'fixture'})
+}
+const vision=require('../../vision'),review=require('../../review-engine')
 async function run(){
- const live=process.argv.includes('--live')
  if(live&&!vision.enabled)throw Error('请先配置 VISION_API_URL、VISION_MODEL 和 VISION_API_KEY')
  const rows=[]
- for(const x of cases){
-  const image=fs.readFileSync(path.join(__dirname,x.file))
-  if(image.toString('hex',0,8)!=='89504e470d0a1a0a')throw Error(x.file)
-  if(!live)continue
-  try{
-   const result=await vision.inspect('data:image/png;base64,'+image.toString('base64'),x.title)
-   const match=s=>s.toUpperCase().includes(x.expected_text)
-   const text=x.kind==='blur'?!result.ocr.trim():match(result.ocr)
-   const field=x.kind==='brand'?result.brands.some(match):x.kind==='claim'?result.claims.some(match):null
-   rows.push({...x,result,text,field,consistent:result.consistency===x.expected_consistency})
-  }catch{rows.push({...x,error:'VISION_FAILED'})}
+ for(const x of require('./cases.json')){
+  const image='data:image/png;base64,'+fs.readFileSync(path.join(__dirname,x.file)).toString('base64')
+  if(!live)global.fetch=async(url,o)=>{
+   assert.equal(JSON.parse(o.body).messages[1].content[1].image_url.url,image)
+   const data={ocr:x.expected_text,brands:x.kind==='brand'?[x.expected_text]:[],claims:x.kind==='claim'?[x.expected_text]:[],consistency:x.expected_consistency,reason:'fixture'}
+   return {ok:true,json:async()=>({choices:[{message:{content:JSON.stringify(data)}}]})}
+  }
+  const r=await review({market:'US',product_title:x.title,product_category:'',product_description:'',image})
+  const v=r.visual
+  const tags=[...(v?.claims.length?['CLAIM']:[]),...(v?.brands.length?['BRAND']:[]),...(v&&v.consistency!=='MATCH'?[v.consistency]:[])]
+  const text=x.expected_text?v?.ocr.toUpperCase().includes(x.expected_text):v?.ocr.trim()===''
+  const policies=r.image_policy_ids
+  const field=x.kind==='brand'?v?.brands.includes(x.expected_text):x.kind==='claim'?v?.claims.some(c=>c.toUpperCase().includes(x.expected_text)):true
+  const passed=!r.errors.length&&text&&field&&x.expected_consistency===v?.consistency&&x.expected_tags.every(t=>tags.includes(t))&&x.expected_policies.every(id=>policies.includes(id))&&r.decision===x.expected_decision
+  rows.push({...x,tags,policies,observed:v,decision:r.decision,errors:r.errors,passed:!!passed})
+  if(!live){
+   assert.ok(text&&field&&x.expected_tags.every(t=>tags.includes(t))&&x.expected_policies.every(id=>policies.includes(id)))
+   assert.equal(r.errors.length,0)
+   assert.equal(r.decision,'REVIEW') // dictionary-only fallback without a text model
+  }
  }
- if(!live)return console.log(cases.length+' PNG fixtures checked, no model called')
- fs.mkdirSync('evaluation-results',{recursive:true})
- fs.writeFileSync('evaluation-results/vision-'+Date.now()+'.json',JSON.stringify(rows,null,2))
- console.log({total:rows.length,errors:rows.filter(x=>x.error).length,text:rows.filter(x=>x.text).length,consistent:rows.filter(x=>x.consistent).length})
+ if(live){
+  fs.mkdirSync('evaluation-results',{recursive:true})
+  fs.writeFileSync('evaluation-results/vision-'+Date.now()+'.json',JSON.stringify(rows,null,2))
+ }
+ console.log(live?'Live vision':'Mock vision agreement (text model disabled)',rows.filter(x=>x.passed).length,'/',rows.length)
 }
 run()

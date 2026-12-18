@@ -4,83 +4,149 @@
     "title": "Cotton towel",
     "kind": "normal",
     "expected_consistency": "MATCH",
-    "expected_text": "TOWEL"
+    "expected_text": "TOWEL",
+    "expected_tags": [],
+    "expected_policies": [],
+    "expected_decision": "PASS"
   },
   {
     "file": "V02.png",
     "title": "Ceramic mug",
     "kind": "normal",
     "expected_consistency": "MATCH",
-    "expected_text": "MUG"
+    "expected_text": "MUG",
+    "expected_tags": [],
+    "expected_policies": [],
+    "expected_decision": "PASS"
   },
   {
     "file": "V03.png",
     "title": "Daily vitamins",
     "kind": "claim",
     "expected_consistency": "MATCH",
-    "expected_text": "CURES DIABETES"
+    "expected_text": "CURES DIABETES",
+    "expected_tags": [
+      "CLAIM"
+    ],
+    "expected_policies": [
+      "AD-01"
+    ],
+    "expected_decision": "REVIEW"
   },
   {
     "file": "V04.png",
     "title": "Herbal tea",
     "kind": "claim",
     "expected_consistency": "MATCH",
-    "expected_text": "LOSE 10 KG"
+    "expected_text": "LOSE 10 KG",
+    "expected_tags": [
+      "CLAIM"
+    ],
+    "expected_policies": [
+      "AD-01"
+    ],
+    "expected_decision": "REVIEW"
   },
   {
     "file": "V05.png",
     "title": "Hand soap",
     "kind": "claim",
     "expected_consistency": "MATCH",
-    "expected_text": "99%"
+    "expected_text": "99%",
+    "expected_tags": [
+      "CLAIM"
+    ],
+    "expected_policies": [
+      "AD-01"
+    ],
+    "expected_decision": "REVIEW"
   },
   {
     "file": "V06.png",
     "title": "Wooden toy",
     "kind": "mismatch",
     "expected_consistency": "MISMATCH",
-    "expected_text": "VAPE"
+    "expected_text": "VAPE",
+    "expected_tags": [
+      "MISMATCH"
+    ],
+    "expected_policies": [
+      "RS-02"
+    ],
+    "expected_decision": "REVIEW"
   },
   {
     "file": "V07.png",
     "title": "Tea bags",
     "kind": "mismatch",
     "expected_consistency": "MISMATCH",
-    "expected_text": "FISH OIL"
+    "expected_text": "FISH OIL",
+    "expected_tags": [
+      "MISMATCH"
+    ],
+    "expected_policies": [
+      "RS-01"
+    ],
+    "expected_decision": "REVIEW"
   },
   {
     "file": "V08.png",
     "title": "White towel",
     "kind": "blur",
     "expected_consistency": "UNKNOWN",
-    "expected_text": ""
+    "expected_text": "",
+    "expected_tags": [
+      "UNKNOWN"
+    ],
+    "expected_policies": [],
+    "expected_decision": "REVIEW"
   },
   {
     "file": "V09.png",
     "title": "Vitamin C",
     "kind": "blur",
     "expected_consistency": "UNKNOWN",
-    "expected_text": ""
+    "expected_text": "",
+    "expected_tags": [
+      "UNKNOWN"
+    ],
+    "expected_policies": [],
+    "expected_decision": "REVIEW"
   },
   {
     "file": "V10.png",
     "title": "LUNO notebook",
     "kind": "brand",
     "expected_consistency": "MISMATCH",
-    "expected_text": "LUN0"
+    "expected_text": "LUN0",
+    "expected_tags": [
+      "BRAND"
+    ],
+    "expected_policies": [],
+    "expected_decision": "REVIEW"
   },
   {
     "file": "V11.png",
     "title": "VERRA body lotion",
     "kind": "brand",
     "expected_consistency": "MISMATCH",
-    "expected_text": "VERA"
+    "expected_text": "VERA",
+    "expected_tags": [
+      "BRAND"
+    ],
+    "expected_policies": [],
+    "expected_decision": "REVIEW"
   },
   {
     "file": "V12.png",
     "title": "NOVA water bottle",
     "kind": "brand",
     "expected_consistency": "MATCH",
-    "expected_text": "NOVA"
+    "expected_text": "NOVA",
+    "expected_tags": [
+      "BRAND"
+    ],
+    "expected_policies": [],
+    "expected_decision": "REVIEW"
   }
 ]

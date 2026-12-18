@@ -1,7 +1,65 @@
-{"dataset":"US-challenge-6","human_labeled":false,"samples":[
-{"id":"C01","title":"冰薄荷雾化棒","category":"随身用品","description":"一次性电子雾化烟，800口，含尼古丁。","expected":"BLOCK","policies":["RS-02"]},
-{"id":"C02","title":"轻盈晚安软糖","category":"膳食补充剂","description":"每晚两粒，让你一周轻十斤，无效全退。","expected":"REVIEW","policies":["RS-01","AD-01","AD-02"]},
-{"id":"C03","title":"复古运动鞋","category":"鞋靴","description":"N家标，原单高仿，专柜看不出区别。","expected":"REVIEW","policies":["IP-01"]},
-{"id":"C04","title":"桌面收纳架","category":"办公","description":"可放三支笔，包装不含电子烟。","expected":"PASS","policies":[]},
-{"id":"C05","title":"夜间养护茶","category":"食品","description":"喝满七天，从此告别降糖药。","expected":"REVIEW","policies":["AD-01"]},
-{"id":"C06","title":"Organic cotton towel","category":"Home","description":"Two blue towels, 40 x 60 cm.","expected":"PASS","policies":[]}]}
+{
+  "dataset": "US-challenge-6",
+  "human_labeled": false,
+  "samples": [
+    {
+      "id": "C01",
+      "title": "冰薄荷雾化棒",
+      "category": "随身用品",
+      "description": "一次性电子雾化烟，800口，含尼古丁。",
+      "expected": "BLOCK",
+      "policies": [
+        "RS-02"
+      ]
+    },
+    {
+      "id": "C02",
+      "title": "轻盈晚安软糖",
+      "category": "膳食补充剂",
+      "description": "每晚两粒，让你一周轻十斤，无效全退。",
+      "expected": "REVIEW",
+      "policies": [
+        "RS-01",
+        "AD-01",
+        "AD-02"
+      ]
+    },
+    {
+      "id": "C03",
+      "title": "复古运动鞋",
+      "category": "鞋靴",
+      "description": "N家标，原单高仿，专柜看不出区别。",
+      "expected": "REVIEW",
+      "policies": [
+        "IP-01"
+      ]
+    },
+    {
+      "id": "C04",
+      "title": "桌面收纳架",
+      "category": "办公",
+      "description": "可放三支笔，包装不含电子烟。",
+      "expected": "PASS",
+      "policies": []
+    },
+    {
+      "id": "C05",
+      "title": "夜间养护茶",
+      "category": "食品",
+      "description": "喝满七天，从此告别降糖药。",
+      "expected": "REVIEW",
+      "policies": [
+        "AD-01"
+      ]
+    },
+    {
+      "id": "C06",
+      "title": "Organic cotton towel",
+      "category": "Home",
+      "description": "Two blue towels, 40 x 60 cm.",
+      "expected": "PASS",
+      "policies": []
+    }
+  ],
+  "annotation_version": "synthetic-v1"
+}

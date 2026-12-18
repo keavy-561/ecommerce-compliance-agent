@@ -20,7 +20,7 @@ $('main').addEventListener('click',()=>document.body.classList.remove('open'))
 document.addEventListener('keydown',e=>{if(e.key==='Escape')document.body.classList.remove('open')})
 async function init(){
  const s=await api('/status')
- for(const el of all('aside span'))if(el.textContent.trim()==='v0.6')el.textContent='v0.8'
+ for(const el of all('aside span'))if(el.textContent.trim()==='v0.6')el.textContent='v0.9'
  if($('#model'))$('#model').textContent=s.workflow?'Workflow · 已配置':'模型 · '+(s.configured?'已配置':'未配置')
  if($('#store'))$('#store').textContent='Dify · '+s.dify
  if(page===0){
@@ -159,6 +159,10 @@ async function manage(data,s){
  $('#manage').innerHTML=(kb?'<div class="pair"><article class="box"><h3><span class="material-symbols-outlined">folder_data</span> 本地政策规则库</h3><p>已加载 '+rules.length+' 份正式政策 · 规则版本校验</p></article><article class="box"><h3><span class="material-symbols-outlined">cloud</span> Dify 云端 RAG 知识库</h3><p>'+esc(s.dify)+' · 通过下方检索测试验证连接</p></article></div>':'')+
  '<div class="bar filters"><select id="filter"><option value="">全部风险类别</option>'+[...new Set(rules.map(h=>h.domain))].map(d=>'<option>'+esc(d)+'</option>').join('')+'</select><input id="search" placeholder="搜索编号或政策内容">'+(kb?'<a class="primary" target="_blank" rel="noopener" href="https://cloud.dify.ai/datasets">在 Dify 管理文档 ↗</a>':'<button class="primary" id="draft">＋ 新建治理规则</button>')+'</div><div class="split"><article class="box"><h2>'+(kb?'政策文件列表':'治理规则列表')+'</h2><div id="catalog"></div></article><article class="box" id="detail"></article></div>'+
  (kb?'<article class="box"><h2>政策检索测试 (Retrieval Test)</h2><form class="bar" id="retr"><input required maxlength="500" placeholder="输入政策关键词，例如 营养补充剂 类目准入"><button class="primary">检索测试</button></form><div id="matches"></div></article>':'')
+ if(!kb){
+  const gaps=await api('/gaps')
+  $('#manage').insertAdjacentHTML('afterbegin','<details class="box"><summary>政策覆盖盲区 · '+gaps.length+' 个主题</summary>'+gaps.map(x=>'<p>'+esc(x.topic)+' · '+x.n+' 次 · '+esc(x.latest)+'</p>').join('')+'</details>')
+ }
  function render(){
   const list=rules.filter(h=>(!$('#filter').value||h.domain===$('#filter').value)&&(h.id+h.domain+h.policy).toLowerCase().includes($('#search').value.toLowerCase()))
   $('#catalog').innerHTML=list.map(h=>'<button class="row"><b>'+esc(h.id)+(kb?'.md':'')+'</b><span>'+esc(kb?h.domain:h.policy)+'</span><small>'+(h.status?esc(h.status):h.mock?'模拟':'US · 已启用')+'</small></button>').join('')||'无匹配规则'
@@ -201,9 +205,10 @@ function strategyControls(h){
  }
  action('调整草稿',()=>editRule(h))
  if(h.status==='Draft'){
-  $('#actions').insertAdjacentHTML('beforebegin','<input id="test-input" placeholder="包含关键词的测试商品">')
-  action('测试并送审',()=>change('test',{input:$('#test-input').value}))
+  $('#actions').insertAdjacentHTML('beforebegin','<input id="test-input" placeholder="正样本，包含关键词"><input id="negative" placeholder="负样本，预期不命中"><input id="exception-case" placeholder="例外样本，包含关键词但应排除">')
+  action('测试并送审',()=>change('test',{input:$('#test-input').value,negative:$('#negative').value,example:$('#exception-case').value}))
  }
+ if(h.tests)$('#actions').insertAdjacentHTML('beforebegin','<p>关键词测试 '+h.tests.filter(t=>t.passed).length+'/'+h.tests.length+' 通过（共 3 类）</p>'+h.tests.map(t=>'<p>'+esc(t.kind)+' · '+esc(t.value)+' · '+(t.passed?'通过':t.hit?'可能误报，需人工排除':'可能漏报')+'</p>').join(''))
  if(h.status==='Pending Review')action('审核并发布',()=>{if(confirm('发布后匹配商品将进入人工复核。确认发布？'))change('publish')})
  if(h.live)action('停用',()=>change('disable'))
  all('[data-back]').forEach(b=>b.onclick=()=>change('rollback',{target:Number(b.dataset.back)}))
@@ -267,7 +272,7 @@ async function dashboard(){
  }
  if(m){
   const runs=await api('/evaluation/runs')
-  $('#compare').innerHTML=runs.filter(v=>v.fingerprint&&v.fingerprint===m.fingerprint).map(v=>'<p>'+esc(v.model_version||v.model)+' / '+esc(v.policy_version)+' · '+new Date(v.created_at).toLocaleString()+' · F1 '+fmt(v.f1)+' · Accuracy '+fmt(v.accuracy)+' · 三分类 '+fmt(v.exact)+'</p>').join('')||'暂无可比较版本'
+  $('#compare').innerHTML=runs.filter(v=>v.valid_fingerprint&&v.valid_fingerprint===m.valid_fingerprint&&v.dataset_fingerprint===m.dataset_fingerprint).map(v=>'<p>'+esc(v.model_version||v.model)+' / '+esc(v.policy_version)+' · '+new Date(v.created_at).toLocaleString()+' · F1 '+fmt(v.f1)+' · Accuracy '+fmt(v.accuracy)+' · 三分类 '+fmt(v.exact)+'</p>').join('')||'暂无可比较版本'
  }
  $('#cases').innerHTML='<h2>离线错误案例</h2>'+(m?.cases?.length?m.cases.map(c=>'<details><summary>'+esc(c.type+' · '+c.title)+'</summary><p>'+esc(c.description)+'</p><p>人工 '+esc(c.expected)+' / 预测 '+esc(c.predicted)+'</p></details>').join(''):'<p>暂无评测错误案例。日常审核和人工反馈不计入离线评测。</p>')
 }

@@ -49,6 +49,8 @@ function evaluate(data){
  const valid=s=>typeof s==='string'&&s.trim()&&s.length<=160
  if(![dataset,model,policy_version].every(valid)||human_labeled!==true||!Array.isArray(samples)||samples.length<1||samples.length>2000)throw Error('invalid dataset')
  const ids=new Set(),cases=[],truth=[],failed=[]
+ const annotation_version=data.annotation_version??'unspecified'
+ if(!valid(annotation_version))throw Error('invalid dataset')
  const versions={}
  for(const k of ['model_version','prompt_version','workflow_version','policy_version','retrieval_mode','top_k','rerank','threshold','config_source']){
   const v=data.versions?.[k]??data[k]??null
@@ -61,12 +63,14 @@ function evaluate(data){
   const {id,title,category='',description='',expected,predicted}=row||{}
   if(!valid(id)||ids.has(id.trim())||typeof title!=='string'||!title.trim()||typeof category!=='string'||typeof description!=='string'||!(row.error?[expected]:[expected,predicted]).every(x=>['PASS','REVIEW','BLOCK'].includes(x)))throw Error('invalid sample')
   ids.add(id.trim())
+  const policies=row.policies??[]
+  if(!Array.isArray(policies)||!policies.every(valid))throw Error('invalid sample')
   if(row.error){
    if(typeof row.error!=='string'||row.predicted!=null)throw Error('invalid sample')
    failed.push({id,error:row.error.slice(0,120)})
    continue
   }
-  truth.push([id.trim(),title,category,description,expected])
+  truth.push(id)
   if(predicted==='REVIEW')review++
   if(expected===predicted)exact++
   else cases.push({id,title,category,description,expected,predicted,type:expected==='PASS'?'FP':predicted==='PASS'?'FN':'风险分流不一致'})
@@ -75,10 +79,10 @@ function evaluate(data){
  }
  const size=truth.length,ratio=(a,b)=>b?a/b:null
  if(!size)throw Error('invalid dataset')
- const fingerprint=require('node:crypto').createHash('sha256').update(JSON.stringify(truth.sort((a,b)=>a[0]<b[0]?-1:1))).digest('hex')
+ const {dataset_fingerprint:fingerprint,valid_fingerprint}=require('./evaluation/fingerprints')(samples,annotation_version)
  const targets=samples.filter(x=>!x.error&&Array.isArray(x.policies)&&x.policies.length&&Array.isArray(x.got))
  const policyRecall=targets.length?targets.filter(x=>x.policies.every(p=>x.got.includes(p))).length/targets.length:null
- const result={...versions,versions,failed,total:samples.length,errors:failed.length,policyRecall,reviewRate:review/size,model,policy_version,human_labeled,size,fingerprint,tp,tn,fp,fn,review,
+ const result={...versions,versions,failed,total:samples.length,errors:failed.length,policyRecall,reviewRate:review/size,model,policy_version,human_labeled,size,fingerprint,dataset_fingerprint:fingerprint,valid_fingerprint,annotation_version,tp,tn,fp,fn,review,
   precision:ratio(tp,tp+fp),recall:ratio(tp,tp+fn),accuracy:(tp+tn)/size,f1:ratio(2*tp,2*tp+fp+fn),
   fpr:ratio(fp,fp+tn),fnr:ratio(fn,fn+tp),exact:exact/size,cases,
   samples:samples.map(({id,title,category,description,expected,predicted,policies,got,error,status,workflow_run_id,missing})=>({id,title,category,description,expected,predicted,policies,got,error,status,workflow_run_id,missing}))}
@@ -114,9 +118,16 @@ function change(data){
   if(!Object.values(rule).every(valid)||new URL(rule.url).protocol!=='https:')throw Error('请填写五项和 HTTPS 来源')
   Object.assign(rule,{market:'US',platform:'TikTok Shop',requires_human_review:true})
   status='Draft'
- }else if(op==='test'&&old?.status==='Draft'&&valid(data.input)&&data.input.includes(rule.keyword)){
+ }else if(op==='test'&&old?.status==='Draft'&&valid(data.input)&&data.input.toLowerCase().includes(rule.keyword.toLowerCase())){
   status='Pending Review'
-  rule={...rule,test:data.input}
+  const tests=[]
+  for(const [kind,value,expected] of [['正样本',data.input,true],['负样本',data.negative,false],['例外样本',data.example,false]]){
+   if(kind!=='正样本'&&!value)continue
+   if(!valid(value)||kind==='例外样本'&&!value.toLowerCase().includes(rule.keyword.toLowerCase()))throw Error('检查测试文本')
+   const hit=value.toLowerCase().includes(rule.keyword.toLowerCase())
+   tests.push({kind,value,expected,hit,passed:hit===expected})
+  }
+  rule={...rule,test:data.input,tests}
  }else if(op==='publish'&&old?.status==='Pending Review')status='Published'
  else if(op==='disable'&&old?.live){rule=old.history.find(h=>h.version===old.live.version).rule;status='Disabled'}
  else if(op==='rollback'&&old){
@@ -129,3 +140,5 @@ function change(data){
 }
 module.exports.strategies=strategies
 module.exports.change=change
+
+module.exports.gaps=()=>stmt("SELECT j.value AS topic,count(DISTINCT r.task_id) AS n,max(r.created_at) AS latest FROM reviews r,json_each(r.result,'$.unmapped_topics') j WHERE r.poc=0 AND r.failed=0 GROUP BY j.value ORDER BY n DESC LIMIT 50").all()

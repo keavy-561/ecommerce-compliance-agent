@@ -21,7 +21,7 @@ async function run(){
   }catch(e){rows.push({...x,error:require('../workflow').auditError('evaluation',e).code,status:'TECHNICAL_ERROR',ms:Date.now()-start})}
  }
  const runs=[...new Set(rows.filter(x=>!x.error&&x.versions).map(x=>JSON.stringify(x.versions)))]
- const result={mode,mixed_versions:runs.length>1,versions:runs.length>1?runs.map(x=>JSON.parse(x)):rows.find(x=>x.versions)?.versions||{retrieval_mode:'hybrid_search',top_k:cloud.topK,rerank:mode==='rerank',threshold:cloud.threshold},dataset:dataset.dataset,human_labeled:dataset.human_labeled===true,summary:runs.length>1?null:metrics(rows),rows}
+ const result={mode,...require("./fingerprints")(rows,dataset.annotation_version),mixed_versions:runs.length>1,versions:runs.length>1?runs.map(x=>JSON.parse(x)):rows.find(x=>x.versions)?.versions||{retrieval_mode:'hybrid_search',top_k:cloud.topK,rerank:mode==='rerank',threshold:cloud.threshold},dataset:dataset.dataset,human_labeled:dataset.human_labeled===true,summary:runs.length>1?null:metrics(rows),rows}
  const folder=path.join(__dirname,'reports')
  fs.mkdirSync(folder,{recursive:true})
  fs.writeFileSync(path.join(folder,mode+'-'+Date.now()+'.json'),JSON.stringify(result,null,2))

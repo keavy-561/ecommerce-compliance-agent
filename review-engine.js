@@ -165,8 +165,14 @@ async function review(data){
  mark('证据校验',result.findings.length+' 条已验证',audit.errors.length?'异常':result.findings.length?'完成':'跳过')
  const covered=['AD-02','AD-01','IP-01','RS-01','RS-02'].every(id=>library.some(h=>h.id===id))
  const plain=/^(普通)?(白色?|蓝色|灰色|黄色)?(纯棉|棉)?(毛巾|浴巾|方巾)$/.test(product_title.trim())&&product_title.trim()!=='毛巾'&&!original.trim()&&['','家纺','毛巾'].includes(product_category.trim())
- if((!hits.length||hits.every(h=>!h.evidence.length))&&plain&&covered&&!item.poc&&!item.image&&!extra.length&&!audit.errors.length&&result.decision==='REVIEW'&&!result.findings.length&&!facts.claims.length&&!facts.brand.length&&!facts.risk_categories.length&&!facts.risk_keywords.length)
+ if((!hits.length||hits.every(h=>!h.evidence.length))&&plain&&covered&&!item.poc&&!item.image&&!extra.length&&!audit.errors.length&&result.decision==='REVIEW'&&result.findings.every(f=>['IP-01','RS-02','RS-01'].includes(f.policy_id)&&f.status!=='CONFIRMED')&&!facts.claims.length&&!facts.brand.length&&!facts.risk_categories.length&&!facts.risk_keywords.length)
   result={...result,decision:'PASS',risk_level:'LOW',reason:'限定家纺白名单，已检查本地规则，无额外描述或品牌功效信号。',recommendation:'仅建议在当前文本审核范围内通过。'}
+ const tobacco=result.findings.find(f=>f.policy_id==='RS-02'&&f.status==='CONFIRMED')
+ if(tobacco&&result.decision==='REVIEW'&&!item.image&&!item.poc&&!extra.length&&!audit.errors.length&&
+    /^(一次性电子烟|电子烟|香烟|卷烟|雪茄|进口雪茄|烟草卷烟|disposable vape|cigarettes|cigars)$/i.test(product_title.trim())&&
+    !original.trim()&&!product_category.trim()&&tobacco.evidence.some(x=>/电子烟|香烟|卷烟|雪茄|vape|cigarette|cigar/i.test(x))){
+  result={...result,decision:'BLOCK',risk_level:'HIGH',reason:'商品本体与已确认的 RS-02 禁售证据一致。',recommendation:'建议暂停上架，由禁售商品专员确认。'}
+ }
  const uncovered=localAdditions.filter(h=>!hits.some(x=>x.id===h.id))
  audit.missing_policy_ids=uncovered.map(h=>h.id)
  if(uncovered.length||audit.retrieval_status==='POLICY_GAP'){
@@ -176,6 +182,10 @@ async function review(data){
  }else if(!hits.length&&(facts.risk_categories.length||facts.risk_keywords.length||facts.claims.length||facts.brand.length||audit.unmapped_topics?.length)){
   audit.retrieval_status='POLICY_GAP'
   result=manual('存在风险标签但无对应政策。')
+ }
+ if(audit.unmapped_topics?.length){
+  audit.retrieval_status='POLICY_GAP'
+  result={...manual('未覆盖风险主题：'+audit.unmapped_topics.join('、')),findings:result.findings}
  }
  if(extra.length){
   hits.push(...extra.map(r=>({...r,source:'本地补充策略',file:r.id,evidence:[r.keyword]})))
@@ -196,6 +206,6 @@ async function review(data){
  const route={PASS:'建议通过',REVIEW:'人工复核',BLOCK:'建议拦截'}[result.decision]
  const summary={}
  for(const k of ['policy_id','policy_basis','risk_category','exception_analysis','evidence'])summary[k]=result.findings.flatMap(f=>f[k])
- return {ai_decision:result.decision,human_decision:null,final_decision:result.decision,disagreement:false,...audit,trace,visual,elapsed_ms:Date.now()-startTime,data_type:item.poc===true||item.demo===true?"demo":"formal",retrieval,item:{demo:item.demo===true,product_title,product_description:original,product_category,market,poc:item.poc===true},input,mode,facts,hits,...result,...summary,route,time:new Date().toISOString(),version:'US-0.8'}
+ return {ai_decision:result.decision,human_decision:null,final_decision:result.decision,disagreement:false,...audit,trace,visual,elapsed_ms:Date.now()-startTime,data_type:item.poc===true||item.demo===true?"demo":"formal",retrieval,item:{demo:item.demo===true,product_title,product_description:original,product_category,market,poc:item.poc===true},input,mode,facts,hits,...result,...summary,route,time:new Date().toISOString(),version:'US-0.9'}
 }
 module.exports=review

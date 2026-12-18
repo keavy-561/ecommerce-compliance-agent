@@ -25,6 +25,7 @@ function createServer(){return http.createServer(async(req,res)=>{
    if(!Number.isSafeInteger(offset)||offset<0)throw Error()
    return send(storage.history(url.searchParams.get('task_id'),offset))
   }
+  if(req.url==='/gaps')return send(storage.gaps())
   if(req.url==='/analytics')return send({...storage.analytics(),health})
   if(req.url==='/strategies')return send(storage.strategies())
   if(req.url==='/probe'){

@@ -536,5 +536,6 @@
     }
   ],
   "label_source": "synthetic",
-  "annotation_status": "awaiting_independent_review"
+  "annotation_status": "awaiting_independent_review",
+  "annotation_version": "synthetic-v1"
 }
