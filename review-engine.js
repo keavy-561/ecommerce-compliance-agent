@@ -26,6 +26,17 @@ function validBasis(value,h){
  }
  return !rest
 }
+// 两条分流路径共用。仅对完整标题能独立证明售卖本体的简单输入给出拦截建议。
+function supportsBlock(item,findings,hits){
+ const title=item.product_title.trim()
+ if(item.image||item.poc||item.product_description.trim()||item.product_category.trim()||
+    hits.some(h=>h.mock)||findings.some(f=>!f.evidence.length||f.status==='UNCERTAIN'))return false
+ if(!/^(一次性电子烟|电子烟|香烟|卷烟|雪茄|进口雪茄|烟草卷烟|(?:disposable )?vape|cigarettes?|cigars?)$/i.test(title))return false
+ return findings.some(f=>f.policy_id==='RS-02'&&f.status==='CONFIRMED'&&
+   f.evidence.some(x=>x.trim()===title)&&
+   /^(?:已排除(?:所有|相关)?例外(?:情况|情形)?|无适用例外|不适用例外|例外(?:情况|情形)?(?:已排除|不适用)|no applicable exceptions?)[。.!！]?$/i.test(f.exception_analysis.trim()))
+}
+
 async function review(data){
  const startTime=Date.now(),trace=[]
  let last=startTime
@@ -156,10 +167,14 @@ async function review(data){
  }).filter(x=>x!==null)
  return {policy_id:h.id,policy_basis:h.policy,risk_category:h.domain,status:f.status,evidence,guidance_analysis:f.guidance_analysis,violation_analysis:f.violation_analysis,exception_analysis:f.exception_analysis}
  })
+ const blockSupported=supportsBlock(item,findings,hits)
  const safe=out.decision==='REVIEW'||(!hits.some(h=>h.mock)&&findings.every(f=>f.evidence.length&&f.status!=='UNCERTAIN')&&(
  out.decision==='PASS'&&out.risk_level==='LOW'&&findings.every(f=>f.status==='CLEAR')||
- out.decision==='BLOCK'&&out.risk_level==='HIGH'&&findings.some(f=>f.status==='CONFIRMED'&&f.policy_id==='RS-02')))
+ out.decision==='BLOCK'&&out.risk_level==='HIGH'&&blockSupported))
  result={...(safe?{decision:out.decision,risk_level:out.risk_level,reason:out.reason,recommendation:out.recommendation}:manual('证据、处理措施或模拟规则不支持自动分流。')),findings}
+ if(out.decision==='REVIEW'&&!extra.length&&!audit.errors.length&&blockSupported){
+  result={...result,decision:'BLOCK',risk_level:'HIGH',reason:'商品本体与已确认的 RS-02 禁售证据一致。',recommendation:'建议暂停上架，由禁售商品专员确认。'}
+ }
  }catch(e){audit.errors.push(auditError(stage,e));mode+=' · 判断未完成';result=manual('模型调用或引用校验失败，无法可靠判断。')}
  if(!trace.some(x=>x.name==='政策分析'))mark('政策分析',result.reason,audit.errors.length?'异常':'跳过')
  mark('证据校验',result.findings.length+' 条已验证',audit.errors.length?'异常':result.findings.length?'完成':'跳过')
@@ -167,12 +182,6 @@ async function review(data){
  const plain=/^(普通)?(白色?|蓝色|灰色|黄色)?(纯棉|棉)?(毛巾|浴巾|方巾)$/.test(product_title.trim())&&product_title.trim()!=='毛巾'&&!original.trim()&&['','家纺','毛巾'].includes(product_category.trim())
  if((!hits.length||hits.every(h=>!h.evidence.length))&&plain&&covered&&!item.poc&&!item.image&&!extra.length&&!audit.errors.length&&result.decision==='REVIEW'&&result.findings.every(f=>['IP-01','RS-02','RS-01'].includes(f.policy_id)&&f.status!=='CONFIRMED')&&!facts.claims.length&&!facts.brand.length&&!facts.risk_categories.length&&!facts.risk_keywords.length)
   result={...result,decision:'PASS',risk_level:'LOW',reason:'限定家纺白名单，已检查本地规则，无额外描述或品牌功效信号。',recommendation:'仅建议在当前文本审核范围内通过。'}
- const tobacco=result.findings.find(f=>f.policy_id==='RS-02'&&f.status==='CONFIRMED')
- if(tobacco&&result.decision==='REVIEW'&&!item.image&&!item.poc&&!extra.length&&!audit.errors.length&&
-    /^(一次性电子烟|电子烟|香烟|卷烟|雪茄|进口雪茄|烟草卷烟|disposable vape|cigarettes|cigars)$/i.test(product_title.trim())&&
-    !original.trim()&&!product_category.trim()&&tobacco.evidence.some(x=>/电子烟|香烟|卷烟|雪茄|vape|cigarette|cigar/i.test(x))){
-  result={...result,decision:'BLOCK',risk_level:'HIGH',reason:'商品本体与已确认的 RS-02 禁售证据一致。',recommendation:'建议暂停上架，由禁售商品专员确认。'}
- }
  const uncovered=localAdditions.filter(h=>!hits.some(x=>x.id===h.id))
  audit.missing_policy_ids=uncovered.map(h=>h.id)
  if(uncovered.length||audit.retrieval_status==='POLICY_GAP'){

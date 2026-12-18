@@ -128,7 +128,11 @@ function change(data){
    tests.push({kind,value,expected,hit,passed:hit===expected})
   }
   rule={...rule,test:data.input,tests}
- }else if(op==='publish'&&old?.status==='Pending Review')status='Published'
+ }else if(op==='publish'&&old?.status==='Pending Review'){
+  if(!rule.tests?.some(t=>t.kind==='正样本')||!rule.tests.every(t=>t.passed===true))
+   throw Error('策略测试未通过，请调整草稿并重新测试后发布')
+  status='Published'
+ }
  else if(op==='disable'&&old?.live){rule=old.history.find(h=>h.version===old.live.version).rule;status='Disabled'}
  else if(op==='rollback'&&old){
   rule=old.history.find(x=>x.version===data.target&&x.status==='Published')?.rule

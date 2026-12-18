@@ -209,7 +209,9 @@ function strategyControls(h){
   action('测试并送审',()=>change('test',{input:$('#test-input').value,negative:$('#negative').value,example:$('#exception-case').value}))
  }
  if(h.tests)$('#actions').insertAdjacentHTML('beforebegin','<p>关键词测试 '+h.tests.filter(t=>t.passed).length+'/'+h.tests.length+' 通过（共 3 类）</p>'+h.tests.map(t=>'<p>'+esc(t.kind)+' · '+esc(t.value)+' · '+(t.passed?'通过':t.hit?'可能误报，需人工排除':'可能漏报')+'</p>').join(''))
- if(h.status==='Pending Review')action('审核并发布',()=>{if(confirm('发布后匹配商品将进入人工复核。确认发布？'))change('publish')})
+ if(h.status==='Pending Review'&&(!h.tests?.some(t=>t.kind==='正样本')||!h.tests.every(t=>t.passed===true)))
+  $('#actions').insertAdjacentHTML('beforebegin','<p>策略测试未通过，请调整草稿并重新测试后发布。</p>')
+ else if(h.status==='Pending Review')action('审核并发布',()=>{if(confirm('发布后匹配商品将进入人工复核。确认发布？'))change('publish')})
  if(h.live)action('停用',()=>change('disable'))
  all('[data-back]').forEach(b=>b.onclick=()=>change('rollback',{target:Number(b.dataset.back)}))
 }

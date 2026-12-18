@@ -27,12 +27,30 @@ async function run(){
  assert.equal(store.history(task_id)[0].disagreement,true)
  const meta={actor:'test',reason:'test'}
  let [h]=store.change({...meta,op:'edit',keyword:'样本',domain:'测试',url:'https://example.com',policy:'p',guidance:'g',violation:'v',exception:'e',action:'a'})
+ for(const samples of [{negative:'电子烟收纳盒'},{example:'不含电子烟'}]){
+  const draft={...meta,op:'edit',keyword:'电子烟',domain:'测试',url:'https://example.com',policy:'p',guidance:'g',violation:'v',exception:'e',action:'a'}
+  ;[h]=store.change({...draft,id:h.id,version:h.version})
+  ;[h]=store.change({...meta,op:'test',id:h.id,version:h.version,input:'电子烟',...samples})
+  assert.deepEqual(h.tests.map(t=>t.passed),[true,false])
+  assert.throws(()=>store.change({...meta,op:'publish',id:h.id,version:h.version,tests:[]}),/测试未通过/)
+  assert.ok(!store.strategies()[0].live)
+ }
+ ;[h]=store.change({...meta,...h.history.at(-1).rule,op:'edit',id:h.id,version:h.version,keyword:'样本'})
+ const target=h.version+2
  for(const op of ['test','publish','disable','rollback']){
-  ;[h]=store.change({...meta,op,id:h.id,version:h.version,input:'样本',negative:'白毛巾',example:'样本教材',target:3})
-  if(op==='test')assert.deepEqual(h.tests.map(t=>t.passed),[true,true,false])
+  ;[h]=store.change({...meta,op,id:h.id,version:h.version,input:'样本',negative:'白毛巾',target})
+  if(op==='test')assert.deepEqual(h.tests.map(t=>t.passed),[true,true])
   assert.equal(!!h.live,op==='publish')
  }
  assert.equal(h.status,'Draft')
+ ;[h]=store.change({...meta,op:'test',input:'样本',id:h.id,version:h.version})
+ ;[h]=store.change({...meta,op:'publish',id:h.id,version:h.version})
+ const published=h.live
+ ;[h]=store.change({...meta,...published,op:'edit',id:h.id,version:h.version,keyword:'电子烟'})
+ ;[h]=store.change({...meta,op:'test',id:h.id,version:h.version,input:'电子烟',negative:'电子烟收纳盒',example:'不含电子烟'})
+ assert.deepEqual(h.tests.map(t=>t.passed),[true,false,false])
+ assert.throws(()=>store.change({...meta,op:'publish',id:h.id,version:h.version}),/测试未通过/)
+ assert.deepEqual(store.strategies()[0].live,published)
  assert.throws(()=>store.save(store.history(task_id)[0]))
  require('./db').close()
  assert.equal(require('node:child_process').execFileSync(process.execPath,['-e',"console.log(require('./storage').history('"+task_id+"')[0].final_decision)"],{cwd:__dirname,encoding:'utf8'}).trim(),'BLOCK')

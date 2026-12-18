@@ -12,7 +12,7 @@ async function test(){
  const hit={segment:{...chunks[0],document_id:'d1'},score:.8}
  let mismatch=false,fail=false,calls=[]
  const facts={category:'',brand:[],purpose:'',claims:[],risk_keywords:['vape'],risk_categories:[rule.topic],search_query:'vape'}
- const judgement={decision:'BLOCK',risk_level:'HIGH',reason:'测试',recommendation:'测试',findings:[{policy_id:rule.id,policy_basis:rule.policy,risk_category:rule.domain,status:'CONFIRMED',evidence:['vape'],guidance_analysis:'测试',violation_analysis:'测试',exception_analysis:'测试'}]}
+ const judgement={decision:'BLOCK',risk_level:'HIGH',reason:'测试',recommendation:'测试',findings:[{policy_id:rule.id,policy_basis:rule.policy,risk_category:rule.domain,status:'CONFIRMED',evidence:['vape'],guidance_analysis:'测试',violation_analysis:'测试',exception_analysis:'无适用例外'}]}
  let emptyStatus, prefix=""
  global.fetch=async(url,o)=>{
   calls.push(url)
